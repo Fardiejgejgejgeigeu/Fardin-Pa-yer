@@ -1,0 +1,63 @@
+# FARDIN PLAYER
+
+A Flutter source project for the FARDIN PLAYER cross-platform media player (Android, iOS, Windows). The UI uses a premium dark-and-gold visual direction.
+
+## Included in this source
+
+- Cinematic 5-second intro on a normal app launch.
+- Welcome and local demonstration sign-in / registration screens.
+- Home screen and separate Movies, Series, Music, and Online Access areas.
+- Local file selection and playback using `video_player` and `just_audio`.
+- Basic seek and play/pause controls.
+- The requested online-access payment instructions and official contact number.
+- GitHub Actions workflows for Android APK, Windows build + Inno Setup installer, and unsigned iOS app bundle.
+- Windows Inno Setup script for creating a Setup installer after a Windows build.
+
+## Important current limitations
+
+This is a source-code foundation, not a verified production release. Flutter SDK was not available in the authoring environment, so `flutter analyze` and platform builds have not been run here.
+
+- Sign-in is local demo-only. It is not secure account authentication.
+- Online global movie metadata search is not connected yet; it needs a commercial metadata API key and appropriate commercial terms.
+- No streaming or download catalogue is bundled. A metadata service does not grant streaming or download rights; licensed providers or content owned/authorized by you are required.
+- The payment page displays the requested instructions only. It does not accept payment, record a request, or activate access. A backend/admin approval flow is a later task.
+- Subtitle handling is left to native/player track support; no AI dubbing or advanced subtitle-generation features are included.
+- The app has not been tested on physical devices. File-picker and media codec support vary by OS and format.
+- Opening a file as a command-line argument skips the intro. Forwarding a second file-open request to an already-running desktop instance needs a dedicated desktop single-instance/deep-link implementation.
+
+## Build locally
+
+Install Flutter stable and platform toolchains, then:
+
+```bash
+flutter create . --platforms=android,ios,windows --org com.fardin.player
+flutter pub get
+flutter analyze
+flutter run -d windows
+```
+
+For Android:
+
+```bash
+flutter build apk --release
+```
+
+For Windows:
+
+```bash
+flutter build windows --release
+```
+
+For iOS unsigned build attempt (run on macOS with Xcode):
+
+```bash
+flutter build ipa --release --no-codesign
+```
+
+## GitHub Actions
+
+Push this repository to GitHub. Workflows are in `.github/workflows/`. They generate build artifacts; they do not publish the app to stores. The iOS workflow uploads an unsigned `Runner.app` bundle, not a directly installable signed IPA.
+
+## API and secrets
+
+Do not commit API keys, signing certificates, private keys, or service-role credentials. Add only public/client-safe API keys through GitHub Actions secrets or runtime configuration after reviewing provider terms. Never put Supabase service-role keys in a Flutter app.
