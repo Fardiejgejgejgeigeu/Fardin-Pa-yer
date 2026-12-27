@@ -64,6 +64,8 @@ Workflows are in `.github/workflows/`. Each one builds real artifacts from this 
 | `android.yml` | `fardin-player-android-apk` | `app-release.apk` |
 | `ios.yml` | `fardin-player-ios-unsigned` | `fardin-player-ios-unsigned.ipa` (unsigned, install with a sideloading tool) |
 
+`tools/android_compile_sdk.gradle` is copied to `~/.gradle/init.gradle` by the Android workflow because some Flutter plugin modules declare an older Android compile SDK than the resolved plugin dependencies require.
+
 ## API and secrets
 
 Do not commit API keys, signing certificates, private keys, or service-role credentials. Add only public/client-safe API keys through GitHub Actions secrets or runtime configuration after reviewing provider terms. Never put Supabase service-role keys in a Flutter app.

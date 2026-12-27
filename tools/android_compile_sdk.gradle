@@ -1,0 +1,12 @@
+// Flutter plugin modules generated at build time declare older Android compile
+// SDK versions than the current flutter_plugin_android_lifecycle requires, so
+// raise the compile SDK for every Android module in the build.
+allprojects {
+    afterEvaluate { project ->
+        if (project.hasProperty('android')) {
+            project.android {
+                compileSdkVersion 36
+            }
+        }
+    }
+}
