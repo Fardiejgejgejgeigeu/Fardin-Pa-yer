@@ -10,7 +10,7 @@ A Flutter source project for the FARDIN PLAYER cross-platform media player (Andr
 - Local file selection and playback using `video_player` and `just_audio`.
 - Basic seek and play/pause controls.
 - The requested online-access payment instructions and official contact number.
-- GitHub Actions workflows for Android APK, Windows build + Inno Setup installer, and unsigned iOS app bundle.
+- GitHub Actions workflows for Android APK, Windows build + Inno Setup installer, and unsigned iOS IPA.
 - Windows Inno Setup script for creating a Setup installer after a Windows build.
 
 ## Important current limitations
@@ -48,15 +48,21 @@ For Windows:
 flutter build windows --release
 ```
 
-For iOS unsigned build attempt (run on macOS with Xcode):
+For iOS unsigned build (run on macOS with Xcode):
 
 ```bash
-flutter build ipa --release --no-codesign
+flutter build ios --release --no-codesign
 ```
 
 ## GitHub Actions
 
-Push this repository to GitHub. Workflows are in `.github/workflows/`. They generate build artifacts; they do not publish the app to stores. The iOS workflow uploads an unsigned `Runner.app` bundle, not a directly installable signed IPA.
+Workflows are in `.github/workflows/`. Each one builds real artifacts from this source and does not publish the app to stores:
+
+| Workflow | Artifact | Contents |
+| --- | --- | --- |
+| `windows.yml` | `fardin-player-windows` | `build/windows/x64/runner/Release/**` and `FARDIN_PLAYER_Setup.exe` |
+| `android.yml` | `fardin-player-android-apk` | `app-release.apk` |
+| `ios.yml` | `fardin-player-ios-unsigned` | `fardin-player-ios-unsigned.ipa` (unsigned, install with a sideloading tool) |
 
 ## API and secrets
 

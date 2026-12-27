@@ -1,0 +1,36 @@
+name: iOS Build and Unsigned IPA
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v5
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Generate iOS platform files
+        run: flutter create . --platforms=ios --org com.fardin.player --project-name fardin_player
+      - name: Resolve packages
+        run: flutter pub get
+      - name: Build iOS release without code signing
+        run: flutter build ios --release --no-codesign
+      - name: Package unsigned IPA
+        run: |
+          rm -rf Payload fardin-player-ios-unsigned.ipa
+          mkdir -p Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/
+          zip -qry fardin-player-ios-unsigned.ipa Payload
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: fardin-player-ios-unsigned
+          path: fardin-player-ios-unsigned.ipa
+          if-no-files-found: error
