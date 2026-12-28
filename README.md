@@ -9,6 +9,7 @@ A Flutter source project for the FARDIN PLAYER cross-platform media player (Andr
 - Liquid Glass black-and-gold interface: floating glass navigation bar, glass panels and the FARDIN PLAYER wordmark logo.
 - Home screen with search across the local library and music, separate Movies / Series / Music sections, continue watching, favourites, poster tiles with file info, and quick access tiles.
 - Local video library with a player that has play/pause, seek bar, ±10s skip, volume/mute, fullscreen, favourite toggle and resume from the last watched position.
+- Video track controls: choose the audio track embedded in the file, show subtitles embedded in the file or load a separate subtitle file (srt / vtt / ass), and adjust picture brightness and volume. Nothing is generated when a file has no subtitles.
 - Music section: pick several audio files into a playlist, album cover and artist/title read from MP3 (ID3v2), FLAC and M4A tags with filename fallback, seek bar, play/pause, previous/next, repeat modes (off / all / one), shuffle, playlist that persists between launches, equalizer with presets, and background playback with notification/lock-screen controls via `just_audio_background`.
 - The requested online-access payment instructions and official contact number.
 - GitHub Actions workflows for Android APK, Windows build + Inno Setup installer, and unsigned iOS IPA.
@@ -22,7 +23,7 @@ This is a source-code foundation, not a verified production release. Flutter SDK
 - Online global movie metadata search is not connected yet; it needs a commercial metadata API key and appropriate commercial terms.
 - No streaming or download catalogue is bundled. A metadata service does not grant streaming or download rights; licensed providers or content owned/authorized by you are required.
 - The payment page displays the requested instructions only. It does not accept payment, record a request, or activate access. A backend/admin approval flow is a later task.
-- Subtitle handling is left to native/player track support; no AI dubbing or advanced subtitle-generation features are included.
+- Subtitles are only taken from tracks embedded in the file or a separate srt / vtt / ass file; nothing is generated (no AI dubbing or automatic subtitle generation). Brightness is a picture-dimming control inside the player, not a device screen-brightness change.
 - The music equalizer is applied with Android's `AndroidEqualizer` (Android only, from `just_audio`); on other platforms the band and preset settings are stored but not applied to the audio output.
 - Background playback uses `android/app/src/main/AndroidManifest.xml` (audio service activity, service, receiver and permissions) and `ios/Runner/Info.plist` (`UIBackgroundModes` audio); both files are committed and must be kept when regenerating platform folders.
 - The app has not been tested on physical devices. File-picker and media codec support vary by OS and format.
