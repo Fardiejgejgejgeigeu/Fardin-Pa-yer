@@ -1,14 +1,19 @@
+import 'dart:convert';
 import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:file_picker/file_picker.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:video_player/video_player.dart';
-import 'package:google_fonts/google_fonts.dart';
 
+import 'glass.dart';
+import 'intro.dart';
+import 'library.dart';
 import 'music_player.dart';
 import 'theme.dart';
+import 'video_page.dart';
 
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -28,19 +33,23 @@ class FardinPlayerApp extends StatelessWidget {
   const FardinPlayerApp({super.key, this.initialFile});
   @override
   Widget build(BuildContext context) => MaterialApp(
-    debugShowCheckedModeBanner: false,
-    title: 'FARDIN PLAYER',
-    theme: ThemeData.dark().copyWith(
-      scaffoldBackgroundColor: bg,
-      colorScheme: const ColorScheme.dark(primary: gold, secondary: gold, surface: panel),
-      textTheme: GoogleFonts.vazirmatnTextTheme(ThemeData.dark().textTheme),
-      appBarTheme: const AppBarTheme(backgroundColor: bg, elevation: 0, foregroundColor: Colors.white),
-      inputDecorationTheme: InputDecorationTheme(filled: true, fillColor: panel, border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none), focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: gold))),
-    ),
-    home: initialFile == null ? const IntroScreen() : InitialMediaRoute(path: initialFile!),
-  );
+        debugShowCheckedModeBanner: false,
+        title: 'FARDIN PLAYER',
+        theme: ThemeData.dark().copyWith(
+          scaffoldBackgroundColor: bg,
+          colorScheme: const ColorScheme.dark(primary: gold, secondary: gold, surface: panel),
+          textTheme: GoogleFonts.vazirmatnTextTheme(ThemeData.dark().textTheme),
+          appBarTheme: const AppBarTheme(backgroundColor: bg, elevation: 0, foregroundColor: Colors.white),
+          inputDecorationTheme: InputDecorationTheme(
+            filled: true,
+            fillColor: panel,
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: gold)),
+          ),
+        ),
+        home: initialFile == null ? const IntroScreen() : InitialMediaRoute(path: initialFile!),
+      );
 }
-
 
 class InitialMediaRoute extends StatelessWidget {
   final String path;
@@ -48,42 +57,902 @@ class InitialMediaRoute extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = path.toLowerCase();
-    final audio = ['.mp3','.m4a','.aac','.wav','.flac','.ogg'].any(p.endsWith);
+    final audio = ['.mp3', '.m4a', '.aac', '.wav', '.flac', '.ogg'].any(p.endsWith);
     return audio ? MusicPage(initialPath: path, standalone: true) : VideoPlayerPage(path: path);
   }
 }
 
-class IntroScreen extends StatefulWidget { const IntroScreen({super.key}); @override State<IntroScreen> createState()=>_IntroScreenState(); }
-class _IntroScreenState extends State<IntroScreen> with SingleTickerProviderStateMixin {
-  late AnimationController c;
-  @override void initState(){super.initState(); c=AnimationController(vsync:this,duration:const Duration(seconds:5))..forward(); Future.delayed(const Duration(seconds:5),(){if(mounted) Navigator.pushReplacement(context,MaterialPageRoute(builder:(_)=>const WelcomeScreen()));});}
-  @override void dispose(){c.dispose();super.dispose();}
-  @override Widget build(BuildContext context)=>Scaffold(body:AnimatedBuilder(animation:c,builder:(_,__)=>Container(width:double.infinity,decoration:const BoxDecoration(gradient:RadialGradient(colors:[Color(0xFF29231A),bg],radius:1.1)),child:Stack(alignment:Alignment.center,children:[Positioned(top:90+30*(1-c.value),child:Icon(Icons.bolt,size:90,color:gold.withValues(alpha:.35+c.value*.4))),Column(mainAxisAlignment:MainAxisAlignment.center,children:[Text('FARDIN',style:GoogleFonts.orbitron(fontSize:42,fontWeight:FontWeight.w800,letterSpacing:7,color:gold)),const SizedBox(height:8),Text('PLAYER',style:GoogleFonts.orbitron(fontSize:17,letterSpacing:10,color:Colors.white70)),const SizedBox(height:28),SizedBox(width:130,child:LinearProgressIndicator(value:c.value,color:gold,backgroundColor:Colors.white12))])]))));
+class IntroScreen extends StatelessWidget {
+  const IntroScreen({super.key});
+  @override
+  Widget build(BuildContext context) => FardinIntro(
+        onFinished: () {
+          if (!context.mounted) return;
+          Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const WelcomeScreen()));
+        },
+      );
 }
 
-class WelcomeScreen extends StatelessWidget { const WelcomeScreen({super.key}); @override Widget build(BuildContext context)=>Scaffold(body:SafeArea(child:Padding(padding:const EdgeInsets.all(26),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Spacer(),const Icon(Icons.movie_filter_rounded,color:gold,size:58),const SizedBox(height:22),Text('دنیای سرگرمی،\nبا کیفیتی متفاوت',style:GoogleFonts.vazirmatn(fontSize:31,fontWeight:FontWeight.bold,height:1.5)),const SizedBox(height:12),const Text('فیلم، سریال و موسیقی؛ همه در یک تجربهٔ لوکس و ساده.',style:TextStyle(color:Colors.white60,fontSize:15)),const Spacer(),GoldButton(text:'شروع تجربه',onTap:()=>Navigator.pushReplacement(context,MaterialPageRoute(builder:(_)=>const AuthScreen()))),const SizedBox(height:16),const Center(child:Text('FARDIN PLAYER  •  YOUR ENTERTAINMENT WORLD',style:TextStyle(color:Colors.white30,fontSize:9,letterSpacing:1.2))),const SizedBox(height:16)])))); }
+class WelcomeScreen extends StatelessWidget {
+  const WelcomeScreen({super.key});
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(26),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Spacer(),
+                const FardinWordmark(),
+                const SizedBox(height: 28),
+                Text('دنیای سرگرمی،\nبا کیفیتی متفاوت', style: GoogleFonts.vazirmatn(fontSize: 30, fontWeight: FontWeight.bold, height: 1.5)),
+                const SizedBox(height: 12),
+                const Text('فیلم، سریال و موسیقی؛ همه در یک تجربهٔ لوکس و ساده.', style: TextStyle(color: Colors.white60, fontSize: 15)),
+                const Spacer(),
+                GoldButton(text: 'شروع تجربه', onTap: () => Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const AuthScreen()))),
+                const SizedBox(height: 16),
+                const Center(child: Text('FARDIN PLAYER  •  YOUR ENTERTAINMENT WORLD', style: TextStyle(color: Colors.white30, fontSize: 9, letterSpacing: 1.2))),
+                const SizedBox(height: 16),
+              ],
+            ),
+          ),
+        ),
+      );
+}
 
-class AuthScreen extends StatefulWidget { const AuthScreen({super.key}); @override State<AuthScreen> createState()=>_AuthScreenState(); }
-class _AuthScreenState extends State<AuthScreen>{final name=TextEditingController(); final email=TextEditingController(); final pass=TextEditingController(); bool register=false,hide=true; @override void dispose(){name.dispose();email.dispose();pass.dispose();super.dispose();} Future<void> enter()async{final p=await SharedPreferences.getInstance();await p.setString('display_name',name.text.trim().isEmpty?'کاربر':name.text.trim());if(!mounted)return;Navigator.pushReplacement(context,MaterialPageRoute(builder:(_)=>const MainShell()));}
-@override Widget build(BuildContext context)=>Scaffold(body:SafeArea(child:Center(child:SingleChildScrollView(padding:const EdgeInsets.all(24),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[const SizedBox(height:24),const Center(child:Icon(Icons.workspace_premium,color:gold,size:55)),const SizedBox(height:18),Text(register?'ساخت حساب کاربری':'خوش آمدید',textAlign:TextAlign.center,style:const TextStyle(fontSize:27,fontWeight:FontWeight.bold)),const SizedBox(height:8),const Text('ورود به تجربهٔ اختصاصی فردین پلیر',textAlign:TextAlign.center,style:TextStyle(color:Colors.white54)),const SizedBox(height:32),if(register)TextField(controller:name,decoration:const InputDecoration(labelText:'نام نمایشی',prefixIcon:Icon(Icons.person_outline))),if(register)const SizedBox(height:14),TextField(controller:email,decoration:const InputDecoration(labelText:'ایمیل یا شماره تلفن',prefixIcon:Icon(Icons.alternate_email))),const SizedBox(height:14),TextField(controller:pass,obscureText:hide,decoration:InputDecoration(labelText:'رمز عبور',prefixIcon:const Icon(Icons.lock_outline),suffixIcon:IconButton(onPressed:()=>setState(()=>hide=!hide),icon:Icon(hide?Icons.visibility:Icons.visibility_off)))),const SizedBox(height:24),GoldButton(text:register?'ثبت‌نام':'ورود',onTap:enter),TextButton(onPressed:()=>setState(()=>register=!register),child:Text(register?'حساب داری؟ وارد شو':'حساب نداری؟ ثبت‌نام کن',style:const TextStyle(color:gold))),const Padding(padding:EdgeInsets.only(top:10),child:Text('نسخهٔ فعلی ورود آزمایشی محلی دارد؛ احراز هویت امن آنلاین در مرحلهٔ اتصال سرور اضافه می‌شود.',textAlign:TextAlign.center,style:TextStyle(color:Colors.white30,fontSize:11)))])))));}
+class AuthScreen extends StatefulWidget {
+  const AuthScreen({super.key});
+  @override
+  State<AuthScreen> createState() => _AuthScreenState();
+}
 
-class MainShell extends StatefulWidget {const MainShell({super.key});@override State<MainShell> createState()=>_MainShellState();}
-class _MainShellState extends State<MainShell>{int tab=0;final titles=['خانه','فیلم‌ها','سریال‌ها','موسیقی','دسترسی آنلاین'];@override Widget build(BuildContext context){final pages=[HomePage(onTab:(v)=>setState(()=>tab=v)),const LibraryPage(kind:'فیلم‌ها'),const LibraryPage(kind:'سریال‌ها'),const MusicPage(),const AccessPage()];return Scaffold(body:SafeArea(child:IndexedStack(index:tab,children:pages)),bottomNavigationBar:Container(decoration:const BoxDecoration(color:Color(0xF0141519),border:Border(top:BorderSide(color:Colors.white10))),child:NavigationBar(backgroundColor:Colors.transparent,indicatorColor:gold.withValues(alpha:.15),selectedIndex:tab,onDestinationSelected:(v)=>setState(()=>tab=v),destinations:const [NavigationDestination(icon:Icon(Icons.home_outlined),selectedIcon:Icon(Icons.home,color:gold),label:'خانه'),NavigationDestination(icon:Icon(Icons.movie_outlined),label:'فیلم'),NavigationDestination(icon:Icon(Icons.tv_outlined),label:'سریال'),NavigationDestination(icon:Icon(Icons.music_note_outlined),label:'موسیقی'),NavigationDestination(icon:Icon(Icons.lock_open_outlined),label:'آنلاین')])));}}
+class _AuthScreenState extends State<AuthScreen> {
+  final name = TextEditingController();
+  final email = TextEditingController();
+  final pass = TextEditingController();
+  bool register = false;
+  bool hide = true;
+  bool busy = false;
+  String? error;
 
-class HomePage extends StatefulWidget{final ValueChanged<int> onTab;const HomePage({super.key,required this.onTab});@override State<HomePage> createState()=>_HomePageState();}
-class _HomePageState extends State<HomePage>{String user='کاربر';@override void initState(){super.initState();SharedPreferences.getInstance().then((p){if(mounted)setState(()=>user=p.getString('display_name')??'کاربر');});} @override Widget build(BuildContext context)=>ListView(padding:const EdgeInsets.fromLTRB(20,18,20,30),children:[Row(children:[Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('خوش آمدی',style:TextStyle(color:Colors.white54)),Text(user,style:const TextStyle(fontSize:24,fontWeight:FontWeight.bold))]),const Spacer(),const CircleAvatar(backgroundColor:panel,child:Icon(Icons.person,color:gold))]),const SizedBox(height:24),Container(height:190,padding:const EdgeInsets.all(22),decoration:BoxDecoration(borderRadius:BorderRadius.circular(24),gradient:const LinearGradient(colors:[Color(0xFF40301B),Color(0xFF171719),Color(0xFF101115)]),border:Border.all(color:gold.withValues(alpha:.35))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('FARDIN ORIGINAL EXPERIENCE',style:TextStyle(color:gold,fontSize:10,letterSpacing:1.5)),const Spacer(),const Text('سرگرمی را\nبا شکوه تماشا کن',style:TextStyle(fontSize:25,fontWeight:FontWeight.bold,height:1.45)),const Spacer(),Align(alignment:Alignment.centerRight,child:OutlinedButton(onPressed:()=>widget.onTab(1),style:OutlinedButton.styleFrom(foregroundColor:gold,side:const BorderSide(color:gold)),child:const Text('کاوش کتابخانه')))])),const SizedBox(height:26),const SectionTitle('دسترسی سریع'),GridView.count(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),crossAxisCount:2,mainAxisSpacing:12,crossAxisSpacing:12,childAspectRatio:1.8,children:[QuickTile(icon:Icons.movie,color:gold,title:'فیلم‌ها',tap:()=>widget.onTab(1)),QuickTile(icon:Icons.tv,color:Colors.white,title:'سریال‌ها',tap:()=>widget.onTab(2)),QuickTile(icon:Icons.music_note,color:gold,title:'موسیقی',tap:()=>widget.onTab(3)),QuickTile(icon:Icons.cloud_download,color:Colors.white,title:'پخش و دانلود',tap:()=>widget.onTab(4))]),const SizedBox(height:25),const SectionTitle('پخش فایل از دستگاه'),const Text('ویدیو یا موسیقی ذخیره‌شده در موبایل یا کمپیوترت را انتخاب کن.',style:TextStyle(color:Colors.white54)),const SizedBox(height:12),GoldButton(text:'انتخاب فایل رسانه',onTap:()=>pickAndPlay(context))]);}
+  @override
+  void dispose() {
+    name.dispose();
+    email.dispose();
+    pass.dispose();
+    super.dispose();
+  }
 
-Future<void> pickAndPlay(BuildContext context)async{final result=await FilePicker.platform.pickFiles(type:FileType.media);if(result==null||result.files.single.path==null)return;final path=result.files.single.path!;final ext=path.toLowerCase();if(['.mp3','.m4a','.aac','.wav','.flac','.ogg'].any(ext.endsWith)){Navigator.push(context,MaterialPageRoute(builder:(_)=>MusicPage(initialPath:path,standalone:true)));}else{Navigator.push(context,MaterialPageRoute(builder:(_)=>VideoPlayerPage(path:path)));}}
+  Future<void> _submit() async {
+    final id = email.text.trim().toLowerCase();
+    final password = pass.text;
+    if (id.isEmpty || password.length < 4) {
+      setState(() => error = 'ایمیل یا شماره تلفن را وارد کن و رمز عبور حداقل ۴ حرف باشد.');
+      return;
+    }
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    final prefs = await SharedPreferences.getInstance();
+    var users = <String, dynamic>{};
+    try {
+      final raw = prefs.getString('fardin_users_v1');
+      if (raw != null) users = Map<String, dynamic>.from(jsonDecode(raw) as Map);
+    } catch (_) {}
+    if (register) {
+      if (users.containsKey(id)) {
+        setState(() {
+          busy = false;
+          error = 'این حساب قبلاً ثبت شده است؛ وارد شو.';
+        });
+        return;
+      }
+      final display = name.text.trim().isEmpty ? id.split('@').first : name.text.trim();
+      users[id] = {'name': display, 'pass': password};
+      await prefs.setString('fardin_users_v1', jsonEncode(users));
+      await prefs.setString('display_name', display);
+      await prefs.setString('current_user', id);
+    } else {
+      final rawUser = users[id];
+      final stored = rawUser is Map ? Map<String, dynamic>.from(rawUser) : null;
+      if (stored == null || stored['pass'] != password) {
+        setState(() {
+          busy = false;
+          error = 'حسابی با این مشخصات پیدا نشد. اگر حساب نداری، ثبت‌نام کن.';
+        });
+        return;
+      }
+      await prefs.setString('display_name', (stored['name'] ?? 'کاربر').toString());
+      await prefs.setString('current_user', id);
+    }
+    if (!mounted) return;
+    Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const MainShell()));
+  }
 
-class LibraryPage extends StatefulWidget{final String kind;const LibraryPage({super.key,required this.kind});@override State<LibraryPage> createState()=>_LibraryPageState();}
-class _LibraryPageState extends State<LibraryPage>{final search=TextEditingController();@override void dispose(){search.dispose();super.dispose();}@override Widget build(BuildContext context)=>ListView(padding:const EdgeInsets.all(20),children:[Text(widget.kind,style:const TextStyle(fontSize:27,fontWeight:FontWeight.bold)),const SizedBox(height:18),TextField(controller:search,decoration:InputDecoration(hintText:'جست‌وجوی نام دقیق ${widget.kind}',prefixIcon:const Icon(Icons.search),suffixIcon:IconButton(onPressed:()=>search.clear(),icon:const Icon(Icons.close)))),const SizedBox(height:22),Container(padding:const EdgeInsets.all(18),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(18)),child:Column(children:[const Icon(Icons.travel_explore,color:gold,size:38),const SizedBox(height:12),const Text('جست‌وجوی جهانی اطلاعات فیلم و سریال',style:TextStyle(fontWeight:FontWeight.bold)),const SizedBox(height:8),const Text('اتصال کاتالوگ جهانی با کلید API و مجوز تجاری ارائه‌دهنده در مرحلهٔ بعد فعال می‌شود. اطلاعات فیلم به‌تنهایی حق پخش یا دانلود ایجاد نمی‌کند.',textAlign:TextAlign.center,style:TextStyle(color:Colors.white54,fontSize:12)),const SizedBox(height:14),GoldButton(text:'انتخاب فایل از دستگاه',onTap:()=>pickAndPlay(context))])),const SizedBox(height:18),const Text('کتابخانهٔ محلی',style:TextStyle(fontSize:17,fontWeight:FontWeight.bold)),const SizedBox(height:8),const Text('هنوز فایلی به این بخش اضافه نشده است. برای پخش، فایل را از دستگاه انتخاب کن.',style:TextStyle(color:Colors.white54))]);}
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(22),
+            child: GlassPanel(
+              radius: 28,
+              padding: const EdgeInsets.all(22),
+              glow: true,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const SizedBox(height: 6),
+                  const Center(child: FardinWordmark(scale: 0.72)),
+                  const SizedBox(height: 18),
+                  Text(register ? 'ساخت حساب کاربری' : 'خوش آمدید', textAlign: TextAlign.center, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'فردین پلیر؛ پخش‌کنندهٔ لوکس فیلم، سریال و موسیقی با کتابخانهٔ محلی، ادامهٔ تماشا و بخش موسیقی حرفه‌ای.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.white54, fontSize: 12, height: 1.8),
+                  ),
+                  const SizedBox(height: 24),
+                  if (register) ...[
+                    TextField(controller: name, decoration: const InputDecoration(labelText: 'نام نمایشی', prefixIcon: Icon(Icons.person_outline))),
+                    const SizedBox(height: 12),
+                  ],
+                  TextField(controller: email, decoration: const InputDecoration(labelText: 'ایمیل یا شماره تلفن', prefixIcon: Icon(Icons.alternate_email))),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: pass,
+                    obscureText: hide,
+                    decoration: InputDecoration(
+                      labelText: 'رمز عبور',
+                      prefixIcon: const Icon(Icons.lock_outline),
+                      suffixIcon: IconButton(onPressed: () => setState(() => hide = !hide), icon: Icon(hide ? Icons.visibility_outlined : Icons.visibility_off_outlined)),
+                    ),
+                  ),
+                  if (error != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: Text(error!, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFFFF8A80), fontSize: 12)),
+                    ),
+                  const SizedBox(height: 20),
+                  GoldButton(text: register ? 'ثبت‌نام' : 'ورود', busy: busy, onTap: _submit),
+                  TextButton(
+                    onPressed: () => setState(() {
+                      register = !register;
+                      error = null;
+                    }),
+                    child: Text(register ? 'حساب داری؟ وارد شو' : 'حساب نداری؟ ثبت‌نام کن', style: const TextStyle(color: gold)),
+                  ),
+                  const Padding(
+                    padding: EdgeInsets.only(top: 6),
+                    child: Text(
+                      'ورود در این نسخه به‌صورت محلی روی همین دستگاه ذخیره می‌شود؛ حساب امن آنلاین در مرحلهٔ اتصال سرور اضافه می‌شود.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.white30, fontSize: 10, height: 1.7),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
 
-class AccessPage extends StatelessWidget{const AccessPage({super.key});@override Widget build(BuildContext context)=>ListView(padding:const EdgeInsets.all(20),children:[const Text('دسترسی آنلاین',style:TextStyle(fontSize:27,fontWeight:FontWeight.bold)),const SizedBox(height:16),const AccessCard(title:'پخش آنلاین',icon:Icons.play_circle_outline),const SizedBox(height:12),const AccessCard(title:'دانلود',icon:Icons.download_rounded),const SizedBox(height:18),Container(padding:const EdgeInsets.all(18),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(18),border:Border.all(color:gold.withValues(alpha:.3))),child:const Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[Text('درخواست فعال سازی دسترسی',style:TextStyle(color:gold,fontSize:18,fontWeight:FontWeight.bold)),SizedBox(height:12),Text('برای فعال سازی این بخش با شماره رسمی برنامه ۲۰۰ افغانی پرداخت را انجام دهید\n\nسپس شما میتواند به مدت یک ماه از پخش انلاین و دانلود لذت ببرید\n\nپس از تایید پرداخت دسترسی در مدت سه ساعت فعال می شود.',style:TextStyle(height:1.8)),SizedBox(height:14),Text('شماره رسمی پرداخت: +93798387418',style:TextStyle(color:gold,fontWeight:FontWeight.bold)),SizedBox(height:10),Text('در این نسخه، درخواست و تأیید پرداخت آنلاین هنوز به سرور وصل نیست؛ این صفحه فقط راهنمای پرداخت را نمایش می‌دهد.',style:TextStyle(color:Colors.white38,fontSize:11))]))]);}
-class AccessCard extends StatelessWidget{final String title;final IconData icon;const AccessCard({super.key,required this.title,required this.icon});@override Widget build(BuildContext context)=>Container(padding:const EdgeInsets.all(18),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(16)),child:Row(children:[Icon(icon,color:gold,size:28),const SizedBox(width:14),Text(title,style:const TextStyle(fontWeight:FontWeight.bold)),const Spacer(),const Icon(Icons.lock_outline,color:Colors.white38)]));}
+class MainShell extends StatefulWidget {
+  const MainShell({super.key});
+  @override
+  State<MainShell> createState() => _MainShellState();
+}
 
-class VideoPlayerPage extends StatefulWidget{final String path;const VideoPlayerPage({super.key,required this.path});@override State<VideoPlayerPage> createState()=>_VideoPlayerPageState();}
-class _VideoPlayerPageState extends State<VideoPlayerPage>{late VideoPlayerController controller;bool ready=false;@override void initState(){super.initState();controller=VideoPlayerController.file(File(widget.path))..initialize().then((_){if(mounted)setState(()=>ready=true);controller.play();});}@override void dispose(){controller.dispose();super.dispose();}@override Widget build(BuildContext context)=>Scaffold(backgroundColor:Colors.black,appBar:AppBar(title:const Text('FARDIN PLAYER')),body:Center(child:ready?AspectRatio(aspectRatio:controller.value.aspectRatio,child:Stack(alignment:Alignment.bottomCenter,children:[VideoPlayer(controller),VideoProgressIndicator(controller,allowScrubbing:true,padding:const EdgeInsets.all(12)),Center(child:IconButton(iconSize:64,color:gold,icon:Icon(controller.value.isPlaying?Icons.pause_circle:Icons.play_circle),onPressed:()=>setState(()=>controller.value.isPlaying?controller.pause():controller.play())))])):const CircularProgressIndicator(color:gold)));}
+class _MainShellState extends State<MainShell> {
+  int tab = 0;
 
-class SectionTitle extends StatelessWidget{final String title;const SectionTitle(this.title,{super.key});@override Widget build(BuildContext context)=>Padding(padding:const EdgeInsets.only(bottom:12),child:Text(title,style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)));}
-class QuickTile extends StatelessWidget{final IconData icon;final Color color;final String title;final VoidCallback tap;const QuickTile({super.key,required this.icon,required this.color,required this.title,required this.tap});@override Widget build(BuildContext context)=>InkWell(onTap:tap,borderRadius:BorderRadius.circular(16),child:Container(padding:const EdgeInsets.all(14),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(16),border:Border.all(color:Colors.white.withValues(alpha:.05))),child:Row(children:[Icon(icon,color:color),const SizedBox(width:9),Flexible(child:Text(title,style:const TextStyle(fontWeight:FontWeight.w600)))])));}
-class GoldButton extends StatelessWidget{final String text;final VoidCallback onTap;const GoldButton({super.key,required this.text,required this.onTap});@override Widget build(BuildContext context)=>SizedBox(height:54,child:ElevatedButton(onPressed:onTap,style:ElevatedButton.styleFrom(backgroundColor:gold,foregroundColor:const Color(0xFF17130B),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(16)),textStyle:const TextStyle(fontSize:15,fontWeight:FontWeight.bold)),child:Text(text)));}
+  @override
+  Widget build(BuildContext context) {
+    final pages = [
+      HomePage(onTab: (v) => setState(() => tab = v)),
+      const LibraryPage(kind: MediaKind.movie),
+      const LibraryPage(kind: MediaKind.series),
+      const MusicPage(),
+      const AccessPage(),
+    ];
+    return Scaffold(
+      extendBody: true,
+      body: SafeArea(child: IndexedStack(index: tab, children: pages)),
+      bottomNavigationBar: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+        child: GlassPanel(
+          radius: 30,
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 7),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            children: [
+              _NavItem(icon: Icons.home_outlined, activeIcon: Icons.home_rounded, label: 'خانه', selected: tab == 0, onTap: () => setState(() => tab = 0)),
+              _NavItem(icon: Icons.movie_outlined, activeIcon: Icons.movie_rounded, label: 'فیلم', selected: tab == 1, onTap: () => setState(() => tab = 1)),
+              _NavItem(icon: Icons.tv_outlined, activeIcon: Icons.tv_rounded, label: 'سریال', selected: tab == 2, onTap: () => setState(() => tab = 2)),
+              _NavItem(icon: Icons.music_note_outlined, activeIcon: Icons.music_note_rounded, label: 'موسیقی', selected: tab == 3, onTap: () => setState(() => tab = 3)),
+              _NavItem(icon: Icons.lock_open_outlined, activeIcon: Icons.lock_open_rounded, label: 'آنلاین', selected: tab == 4, onTap: () => setState(() => tab = 4)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _NavItem extends StatelessWidget {
+  final IconData icon;
+  final IconData activeIcon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  const _NavItem({required this.icon, required this.activeIcon, required this.label, required this.selected, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(20),
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(18),
+          color: selected ? gold.withValues(alpha: .16) : Colors.transparent,
+          border: Border.all(color: selected ? gold.withValues(alpha: .45) : Colors.transparent),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(selected ? activeIcon : icon, color: selected ? gold : Colors.white54, size: 22),
+            const SizedBox(height: 3),
+            Text(label, style: TextStyle(fontSize: 10, color: selected ? gold : Colors.white54)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+Future<void> pickVideos(BuildContext context) async {
+  final result = await FilePicker.platform.pickFiles(
+    type: FileType.custom,
+    allowedExtensions: const ['mp4', 'mkv', 'avi', 'mov', 'm4v', 'webm', 'wmv', 'flv', '3gp', 'ts', 'mpg', 'mpeg'],
+    allowMultiple: true,
+  );
+  if (result == null) return;
+  final paths = result.files.map((f) => f.path).whereType<String>().toList();
+  if (paths.isEmpty) return;
+  final added = await MediaLibrary.instance.addFiles(paths);
+  if (!context.mounted || added.isEmpty) return;
+  Navigator.push(context, MaterialPageRoute(builder: (_) => VideoPlayerPage(path: added.first.path)));
+}
+
+class HomePage extends StatefulWidget {
+  final ValueChanged<int> onTab;
+  const HomePage({super.key, required this.onTab});
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  final MediaLibrary library = MediaLibrary.instance;
+  final MusicController music = MusicController.instance;
+  final TextEditingController search = TextEditingController();
+  String user = 'کاربر';
+  String query = '';
+
+  @override
+  void initState() {
+    super.initState();
+    SharedPreferences.getInstance().then((p) {
+      if (mounted) setState(() => user = p.getString('display_name') ?? 'کاربر');
+    });
+    library.addListener(_onChanged);
+    music.addListener(_onChanged);
+    library.init();
+    music.init();
+  }
+
+  void _onChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    library.removeListener(_onChanged);
+    music.removeListener(_onChanged);
+    search.dispose();
+    super.dispose();
+  }
+
+  void _openVideo(VideoItem item) {
+    Navigator.push(context, MaterialPageRoute(builder: (_) => VideoPlayerPage(path: item.path)));
+  }
+
+  Future<void> _playMusic(int index) async {
+    await music.playAt(index);
+    widget.onTab(3);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 120),
+      children: [
+        Row(
+          children: [
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('خوش آمدی', style: TextStyle(color: Colors.white54)),
+                Text(user, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+              ],
+            ),
+            const Spacer(),
+            const CircleAvatar(backgroundColor: panel, child: Icon(Icons.person, color: gold)),
+          ],
+        ),
+        const SizedBox(height: 18),
+        TextField(
+          controller: search,
+          onChanged: (v) => setState(() => query = v),
+          decoration: InputDecoration(
+            hintText: 'جست‌وجوی فیلم، سریال و موسیقی',
+            prefixIcon: const Icon(Icons.search, color: gold),
+            suffixIcon: query.isEmpty ? null : IconButton(onPressed: () => setState(() { search.clear(); query = ''; }), icon: const Icon(Icons.close, color: Colors.white54)),
+          ),
+        ),
+        const SizedBox(height: 18),
+        if (query.trim().isNotEmpty) ..._searchResults() else ..._homeSections(),
+      ],
+    );
+  }
+
+  List<Widget> _searchResults() {
+    final q = query.trim().toLowerCase();
+    final libResults = library.search(q);
+    final musicResults = <int>[];
+    for (var i = 0; i < music.tracks.length; i++) {
+      final t = music.tracks[i];
+      if ('${t.title} ${t.artist}'.toLowerCase().contains(q)) musicResults.add(i);
+    }
+    return [
+      if (libResults.isEmpty && musicResults.isEmpty)
+        GlassPanel(
+          padding: const EdgeInsets.all(20),
+          child: const Column(
+            children: [
+              Icon(Icons.search_off_rounded, color: gold, size: 36),
+              SizedBox(height: 10),
+              Text('چیزی پیدا نشد', style: TextStyle(fontWeight: FontWeight.bold)),
+              SizedBox(height: 6),
+              Text('نام دیگری را امتحان کن یا فایل‌هایت را به کتابخانه اضافه کن.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white54, fontSize: 12)),
+            ],
+          ),
+        ),
+      if (libResults.isNotEmpty) ...[
+        SectionTitle('در کتابخانه (${libResults.length})'),
+        for (final item in libResults) _VideoTile(item: item, onTap: () => _openVideo(item)),
+        const SizedBox(height: 8),
+      ],
+      if (musicResults.isNotEmpty) ...[
+        SectionTitle('در موسیقی (${musicResults.length})'),
+        for (final i in musicResults)
+          _MusicRow(
+            track: music.tracks[i],
+            onTap: () => _playMusic(i),
+          ),
+      ],
+    ];
+  }
+
+  List<Widget> _homeSections() {
+    final continueList = library.continueWatching;
+    final movies = library.movies;
+    final series = library.series;
+    final favourites = library.favourites;
+    return [
+      GlassPanel(
+          glow: true,
+          padding: const EdgeInsets.all(22),
+          radius: 26,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('FARDIN ORIGINAL EXPERIENCE', style: TextStyle(color: gold, fontSize: 10, letterSpacing: 1.5)),
+              const SizedBox(height: 16),
+              const FardinWordmark(scale: 0.62),
+              const SizedBox(height: 14),
+              const Text('سرگرمی را با شکوه تماشا کن', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, height: 1.5)),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: GoldButton(
+                      text: 'افزودن ویدیو از دستگاه',
+                      onTap: () => pickVideos(context),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              const Text('فایل‌های محلی‌ات را اضافه کن؛ کتابخانه، ادامهٔ تماشا و علاقه‌مندی‌ها همه اینجا نگه داشته می‌شوند.', style: TextStyle(color: Colors.white54, fontSize: 12, height: 1.7)),
+            ],
+          ),
+        ),
+      const SizedBox(height: 24),
+      if (continueList.isNotEmpty) ...[
+        const SectionTitle('ادامهٔ تماشا'),
+        SizedBox(
+          height: 208,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: continueList.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 12),
+            itemBuilder: (context, i) => _PosterCard(item: continueList[i], width: 118, onTap: () => _openVideo(continueList[i])),
+          ),
+        ),
+        const SizedBox(height: 24),
+      ],
+      SectionTitle('فیلم‌ها'),
+      if (movies.isEmpty)
+        const _EmptyHint(icon: Icons.movie_outlined, text: 'هنوز فیلمی اضافه نکرده‌ای؛ از دکمهٔ بالا فایل ویدیویی انتخاب کن.')
+      else
+        SizedBox(
+          height: 208,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: movies.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 12),
+            itemBuilder: (context, i) => _PosterCard(item: movies[i], width: 118, onTap: () => _openVideo(movies[i])),
+          ),
+        ),
+      const SizedBox(height: 24),
+      SectionTitle('سریال‌ها'),
+      if (series.isEmpty)
+        const _EmptyHint(icon: Icons.tv_outlined, text: 'قسمت‌های سریال را اضافه کن؛ نام‌هایی مثل S01E02 خودکار در بخش سریال‌ها قرار می‌گیرند.')
+      else
+        SizedBox(
+          height: 208,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: series.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 12),
+            itemBuilder: (context, i) => _PosterCard(item: series[i], width: 118, onTap: () => _openVideo(series[i])),
+          ),
+        ),
+      const SizedBox(height: 24),
+      SectionTitle('علاقه‌مندی‌ها'),
+      if (favourites.isEmpty)
+        const _EmptyHint(icon: Icons.star_border_rounded, text: 'در صفحهٔ پخش، ستارهٔ بالای ویدیو را بزن تا فیلم یا سریال محبوبت اینجا نمایش داده شود.')
+      else
+        SizedBox(
+          height: 208,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: favourites.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 12),
+            itemBuilder: (context, i) => _PosterCard(item: favourites[i], width: 118, onTap: () => _openVideo(favourites[i])),
+          ),
+        ),
+      const SizedBox(height: 24),
+      const SectionTitle('موسیقی'),
+      if (music.tracks.isEmpty)
+        const _EmptyHint(icon: Icons.music_note_rounded, text: 'در بخش موسیقی فایل‌های صوتی‌ات را اضافه کن تا اینجا هم نمایش داده شوند.')
+      else
+        for (var i = 0; i < music.tracks.length && i < 4; i++)
+          _MusicRow(track: music.tracks[i], onTap: () => _playMusic(i)),
+      const SizedBox(height: 24),
+      const SectionTitle('دسترسی سریع'),
+      GridView.count(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        crossAxisCount: 2,
+        mainAxisSpacing: 12,
+        crossAxisSpacing: 12,
+        childAspectRatio: 1.9,
+        children: [
+          QuickTile(icon: Icons.movie, color: gold, title: 'فیلم‌ها', tap: () => widget.onTab(1)),
+          QuickTile(icon: Icons.tv, color: Colors.white, title: 'سریال‌ها', tap: () => widget.onTab(2)),
+          QuickTile(icon: Icons.music_note, color: gold, title: 'موسیقی', tap: () => widget.onTab(3)),
+          QuickTile(icon: Icons.cloud_download, color: Colors.white, title: 'پخش و دانلود', tap: () => widget.onTab(4)),
+        ],
+      ),
+    ];
+  }
+}
+
+class _MusicRow extends StatelessWidget {
+  final Track track;
+  final VoidCallback onTap;
+  const _MusicRow({required this.track, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      decoration: BoxDecoration(
+        color: panel,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.white.withValues(alpha: .05)),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Row(
+            children: [
+              AlbumArt(track: track, size: 48),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(track.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 2),
+                    Text(track.artist.isEmpty ? 'نام هنرمند ثبت نشده' : track.artist, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white54, fontSize: 12)),
+                  ],
+                ),
+              ),
+              const Icon(Icons.play_circle_outline_rounded, color: gold),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _EmptyHint extends StatelessWidget {
+  final IconData icon;
+  final String text;
+  const _EmptyHint({required this.icon, required this.text});
+
+  @override
+  Widget build(BuildContext context) => GlassPanel(
+        padding: const EdgeInsets.all(18),
+        child: Row(
+          children: [
+            Icon(icon, color: gold.withValues(alpha: .8), size: 30),
+            const SizedBox(width: 14),
+            Expanded(child: Text(text, style: const TextStyle(color: Colors.white54, fontSize: 12, height: 1.7))),
+          ],
+        ),
+      );
+}
+
+const _posterGradients = [
+  [Color(0xFF3A2A14), Color(0xFF121318)],
+  [Color(0xFF142A3A), Color(0xFF0F1116)],
+  [Color(0xFF2A1436), Color(0xFF111218)],
+  [Color(0xFF143A26), Color(0xFF0F1216)],
+];
+
+class _PosterCard extends StatelessWidget {
+  final VideoItem item;
+  final double width;
+  final VoidCallback onTap;
+  const _PosterCard({required this.item, required this.width, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = _posterGradients[item.title.hashCode.abs() % _posterGradients.length];
+    final kindLabel = item.kind == MediaKind.series ? 'سریال' : 'فیلم';
+    final subtitle = item.inProgress && item.remainingMinutes != null ? '$kindLabel • ${item.remainingMinutes} دقیقه مانده' : kindLabel;
+    return SizedBox(
+      width: width,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          InkWell(
+            borderRadius: BorderRadius.circular(18),
+            onTap: onTap,
+            child: AspectRatio(
+              aspectRatio: 2 / 3,
+              child: Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(18),
+                  gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: colors),
+                  border: Border.all(color: gold.withValues(alpha: .35)),
+                ),
+                child: Stack(
+                  children: [
+                    Center(child: Icon(item.kind == MediaKind.series ? Icons.tv_rounded : Icons.movie_rounded, color: gold.withValues(alpha: .55), size: 42)),
+                    if (item.favourite) const Positioned(top: 8, right: 8, child: Icon(Icons.star_rounded, color: gold, size: 18)),
+                    if (item.inProgress)
+                      Positioned(
+                        left: 10,
+                        right: 10,
+                        bottom: 10,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(4),
+                          child: LinearProgressIndicator(value: item.progress, color: gold, backgroundColor: Colors.white24, minHeight: 4),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+          const SizedBox(height: 2),
+          Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white38, fontSize: 11)),
+        ],
+      ),
+    );
+  }
+}
+
+String _formatBytes(int bytes) {
+  if (bytes <= 0) return '';
+  if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(0)} KB';
+  if (bytes < 1024 * 1024 * 1024) return '${(bytes / (1024 * 1024)).toStringAsFixed(0)} MB';
+  return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(1)} GB';
+}
+
+class _VideoTile extends StatelessWidget {
+  final VideoItem item;
+  final VoidCallback onTap;
+  final VoidCallback? onFavourite;
+  final VoidCallback? onRemove;
+  const _VideoTile({required this.item, required this.onTap, this.onFavourite, this.onRemove});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = _posterGradients[item.title.hashCode.abs() % _posterGradients.length];
+    final kindLabel = item.kind == MediaKind.series ? 'سریال' : 'فیلم';
+    final size = _formatBytes(item.sizeBytes);
+    final meta = [kindLabel, if (size.isNotEmpty) size, if (item.inProgress && item.remainingMinutes != null) '${item.remainingMinutes} دقیقه مانده'].join(' • ');
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      decoration: BoxDecoration(
+        color: panel,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: item.favourite ? gold.withValues(alpha: .4) : Colors.white.withValues(alpha: .05)),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Row(
+            children: [
+              Container(
+                width: 48,
+                height: 68,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(10),
+                  gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: colors),
+                  border: Border.all(color: gold.withValues(alpha: .3)),
+                ),
+                child: Icon(item.kind == MediaKind.series ? Icons.tv_rounded : Icons.movie_rounded, color: gold.withValues(alpha: .6), size: 24),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 3),
+                    Text(meta, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white54, fontSize: 11)),
+                    if (item.inProgress) ...[
+                      const SizedBox(height: 6),
+                      ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(value: item.progress, color: gold, backgroundColor: Colors.white24, minHeight: 3)),
+                    ],
+                  ],
+                ),
+              ),
+              if (onFavourite != null)
+                IconButton(
+                  tooltip: 'علاقه‌مندی',
+                  onPressed: onFavourite,
+                  icon: Icon(item.favourite ? Icons.star_rounded : Icons.star_border_rounded, color: item.favourite ? gold : Colors.white38, size: 22),
+                ),
+              if (onRemove != null)
+                IconButton(
+                  tooltip: 'حذف از کتابخانه',
+                  onPressed: onRemove,
+                  icon: const Icon(Icons.close_rounded, color: Colors.white38, size: 20),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class LibraryPage extends StatefulWidget {
+  final MediaKind kind;
+  const LibraryPage({super.key, required this.kind});
+  @override
+  State<LibraryPage> createState() => _LibraryPageState();
+}
+
+class _LibraryPageState extends State<LibraryPage> {
+  final MediaLibrary library = MediaLibrary.instance;
+  final TextEditingController search = TextEditingController();
+  String query = '';
+
+  @override
+  void initState() {
+    super.initState();
+    library.addListener(_onChanged);
+    library.init();
+  }
+
+  void _onChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    library.removeListener(_onChanged);
+    search.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final title = widget.kind == MediaKind.movie ? 'فیلم‌ها' : 'سریال‌ها';
+    final q = query.trim().toLowerCase();
+    final list = library.byKind(widget.kind).where((i) => q.isEmpty || i.title.toLowerCase().contains(q)).toList();
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 120),
+      children: [
+        Text(title, style: const TextStyle(fontSize: 27, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 18),
+        TextField(
+          controller: search,
+          onChanged: (v) => setState(() => query = v),
+          decoration: InputDecoration(
+            hintText: 'جست‌وجو در $title',
+            prefixIcon: const Icon(Icons.search),
+            suffixIcon: query.isEmpty ? null : IconButton(onPressed: () => setState(() { search.clear(); query = ''; }), icon: const Icon(Icons.close)),
+          ),
+        ),
+        const SizedBox(height: 20),
+        GoldButton(text: 'افزودن فایل از دستگاه', onTap: () => pickVideos(context)),
+        const SizedBox(height: 22),
+        const Text('کتابخانهٔ محلی', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 10),
+        if (list.isEmpty)
+          _EmptyHint(
+            icon: widget.kind == MediaKind.movie ? Icons.movie_outlined : Icons.tv_outlined,
+            text: query.isEmpty
+                ? (widget.kind == MediaKind.movie
+                    ? 'هنوز فیلمی اضافه نشده است. فایل‌های ویدیویی‌ات را از دستگاه انتخاب کن.'
+                    : 'هنوز سریالی اضافه نشده است. نام فایل‌هایی مثل S01E02 خودکار در این بخش قرار می‌گیرند.')
+                : 'چیزی با این نام پیدا نشد.',
+          )
+        else
+          for (final item in list)
+            _VideoTile(
+              item: item,
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => VideoPlayerPage(path: item.path))),
+              onFavourite: () => library.toggleFavourite(item.path),
+              onRemove: () => library.remove(item.path),
+            ),
+      ],
+    );
+  }
+}
+
+class AccessPage extends StatelessWidget {
+  const AccessPage({super.key});
+  @override
+  Widget build(BuildContext context) => ListView(
+        padding: const EdgeInsets.fromLTRB(20, 18, 20, 120),
+        children: [
+          const Text('دسترسی آنلاین', style: TextStyle(fontSize: 27, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 16),
+          const AccessCard(title: 'پخش آنلاین', icon: Icons.play_circle_outline),
+          const SizedBox(height: 12),
+          const AccessCard(title: 'دانلود', icon: Icons.download_rounded),
+          const SizedBox(height: 18),
+          Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(18), border: Border.all(color: gold.withValues(alpha: .3))),
+            child: const Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('درخواست فعال سازی دسترسی', style: TextStyle(color: gold, fontSize: 18, fontWeight: FontWeight.bold)),
+                SizedBox(height: 12),
+                Text('برای فعال سازی این بخش با شماره رسمی برنامه ۲۰۰ افغانی پرداخت را انجام دهید\n\nسپس شما میتواند به مدت یک ماه از پخش انلاین و دانلود لذت ببرید\n\nپس از تایید پرداخت دسترسی در مدت سه ساعت فعال می شود.', style: TextStyle(height: 1.8)),
+                SizedBox(height: 14),
+                Text('شماره رسمی پرداخت: +93798387418', style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
+                SizedBox(height: 10),
+                Text('در این نسخه، درخواست و تأیید پرداخت آنلاین هنوز به سرور وصل نیست؛ این صفحه فقط راهنمای پرداخت را نمایش می‌دهد.', style: TextStyle(color: Colors.white38, fontSize: 11)),
+              ],
+            ),
+          ),
+        ],
+      );
+}
+
+class AccessCard extends StatelessWidget {
+  final String title;
+  final IconData icon;
+  const AccessCard({super.key, required this.title, required this.icon});
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16)),
+        child: Row(
+          children: [
+            Icon(icon, color: gold, size: 28),
+            const SizedBox(width: 14),
+            Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
+            const Spacer(),
+            const Icon(Icons.lock_outline, color: Colors.white38),
+          ],
+        ),
+      );
+}
+
+class SectionTitle extends StatelessWidget {
+  final String title;
+  const SectionTitle(this.title, {super.key});
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+      );
+}
+
+class QuickTile extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final String title;
+  final VoidCallback tap;
+  const QuickTile({super.key, required this.icon, required this.color, required this.title, required this.tap});
+  @override
+  Widget build(BuildContext context) => InkWell(
+        onTap: tap,
+        borderRadius: BorderRadius.circular(16),
+        child: GlassPanel(
+          radius: 16,
+          blur: 12,
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            children: [
+              Icon(icon, color: color),
+              const SizedBox(width: 9),
+              Flexible(child: Text(title, style: const TextStyle(fontWeight: FontWeight.w600))),
+            ],
+          ),
+        ),
+      );
+}
+
+class GoldButton extends StatelessWidget {
+  final String text;
+  final VoidCallback onTap;
+  final bool busy;
+  const GoldButton({super.key, required this.text, required this.onTap, this.busy = false});
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        height: 54,
+        child: ElevatedButton(
+          onPressed: busy ? null : onTap,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: gold,
+            disabledBackgroundColor: gold.withValues(alpha: .6),
+            foregroundColor: const Color(0xFF17130B),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+          ),
+          child: busy
+              ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: Color(0xFF17130B)))
+              : Text(text),
+        ),
+      );
+}

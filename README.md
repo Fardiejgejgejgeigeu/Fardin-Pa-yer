@@ -4,11 +4,11 @@ A Flutter source project for the FARDIN PLAYER cross-platform media player (Andr
 
 ## Included in this source
 
-- Cinematic 5-second intro on a normal app launch.
-- Welcome and local demonstration sign-in / registration screens.
-- Home screen and separate Movies, Series, Music, and Online Access areas.
-- Local file selection and playback using `video_player` and `just_audio`.
-- Basic seek and play/pause controls.
+- Cinematic ~5-second intro (animated storm: dark clouds, rain, lightning, generated rain/thunder sound) with the gold FARDIN PLAYER wordmark; skipped when a file is opened with the app.
+- Welcome screen and local account sign-in / registration stored on the device.
+- Liquid Glass black-and-gold interface: floating glass navigation bar, glass panels and the FARDIN PLAYER wordmark logo.
+- Home screen with search across the local library and music, separate Movies / Series / Music sections, continue watching, favourites, poster tiles with file info, and quick access tiles.
+- Local video library with a player that has play/pause, seek bar, ±10s skip, volume/mute, fullscreen, favourite toggle and resume from the last watched position.
 - Music section: pick several audio files into a playlist, album cover and artist/title read from MP3 (ID3v2), FLAC and M4A tags with filename fallback, seek bar, play/pause, previous/next, repeat modes (off / all / one), shuffle, playlist that persists between launches, equalizer with presets, and background playback with notification/lock-screen controls via `just_audio_background`.
 - The requested online-access payment instructions and official contact number.
 - GitHub Actions workflows for Android APK, Windows build + Inno Setup installer, and unsigned iOS IPA.
@@ -18,7 +18,7 @@ A Flutter source project for the FARDIN PLAYER cross-platform media player (Andr
 
 This is a source-code foundation, not a verified production release. Flutter SDK was not available in the authoring environment, so `flutter analyze` and platform builds have not been run here.
 
-- Sign-in is local demo-only. It is not secure account authentication.
+- Sign-in is local demo-only (accounts and passwords are kept on the device). It is not secure account authentication.
 - Online global movie metadata search is not connected yet; it needs a commercial metadata API key and appropriate commercial terms.
 - No streaming or download catalogue is bundled. A metadata service does not grant streaming or download rights; licensed providers or content owned/authorized by you are required.
 - The payment page displays the requested instructions only. It does not accept payment, record a request, or activate access. A backend/admin approval flow is a later task.
