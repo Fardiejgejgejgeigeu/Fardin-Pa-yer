@@ -9,6 +9,7 @@ import 'package:just_audio_background/just_audio_background.dart';
 import 'package:media_kit/media_kit.dart' show MediaKit;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'download_section.dart';
 import 'glass.dart';
 import 'intro.dart';
 import 'library.dart';
@@ -894,7 +895,12 @@ class AccessPage extends StatelessWidget {
           const SizedBox(height: 16),
           const AccessCard(title: 'پخش آنلاین', icon: Icons.play_circle_outline),
           const SizedBox(height: 12),
-          const AccessCard(title: 'دانلود', icon: Icons.download_rounded),
+          AccessCard(
+            title: 'دانلود',
+            icon: Icons.download_rounded,
+            subtitle: 'بخش جداگانهٔ دانلود فایل',
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DownloadsPage())),
+          ),
           const SizedBox(height: 18),
           Container(
             padding: const EdgeInsets.all(18),
@@ -919,19 +925,38 @@ class AccessPage extends StatelessWidget {
 class AccessCard extends StatelessWidget {
   final String title;
   final IconData icon;
-  const AccessCard({super.key, required this.title, required this.icon});
+  final String? subtitle;
+  final VoidCallback? onTap;
+  const AccessCard({super.key, required this.title, required this.icon, this.subtitle, this.onTap});
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16)),
-        child: Row(
-          children: [
-            Icon(icon, color: gold, size: 28),
-            const SizedBox(width: 14),
-            Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
-            const Spacer(),
-            const Icon(Icons.lock_outline, color: Colors.white38),
-          ],
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Row(
+              children: [
+                Icon(icon, color: gold, size: 28),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
+                      if (subtitle != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Text(subtitle!, style: const TextStyle(color: Colors.white54, fontSize: 11)),
+                        ),
+                    ],
+                  ),
+                ),
+                Icon(onTap != null ? Icons.arrow_forward_ios_rounded : Icons.lock_outline, color: onTap != null ? gold : Colors.white38, size: onTap != null ? 14 : 18),
+              ],
+            ),
+          ),
         ),
       );
 }
