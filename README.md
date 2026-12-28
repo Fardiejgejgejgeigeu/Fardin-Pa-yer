@@ -9,6 +9,7 @@ A Flutter source project for the FARDIN PLAYER cross-platform media player (Andr
 - Home screen and separate Movies, Series, Music, and Online Access areas.
 - Local file selection and playback using `video_player` and `just_audio`.
 - Basic seek and play/pause controls.
+- Music section: pick several audio files into a playlist, album cover and artist/title read from MP3 (ID3v2), FLAC and M4A tags with filename fallback, seek bar, play/pause, previous/next, repeat modes (off / all / one), shuffle, playlist that persists between launches, equalizer with presets, and background playback with notification/lock-screen controls via `just_audio_background`.
 - The requested online-access payment instructions and official contact number.
 - GitHub Actions workflows for Android APK, Windows build + Inno Setup installer, and unsigned iOS IPA.
 - Windows Inno Setup script for creating a Setup installer after a Windows build.
@@ -22,6 +23,8 @@ This is a source-code foundation, not a verified production release. Flutter SDK
 - No streaming or download catalogue is bundled. A metadata service does not grant streaming or download rights; licensed providers or content owned/authorized by you are required.
 - The payment page displays the requested instructions only. It does not accept payment, record a request, or activate access. A backend/admin approval flow is a later task.
 - Subtitle handling is left to native/player track support; no AI dubbing or advanced subtitle-generation features are included.
+- The music equalizer is applied with Android's `AndroidEqualizer` (Android only, from `just_audio`); on other platforms the band and preset settings are stored but not applied to the audio output.
+- Background playback uses `android/app/src/main/AndroidManifest.xml` (audio service activity, service, receiver and permissions) and `ios/Runner/Info.plist` (`UIBackgroundModes` audio); both files are committed and must be kept when regenerating platform folders.
 - The app has not been tested on physical devices. File-picker and media codec support vary by OS and format.
 - Opening a file as a command-line argument skips the intro. Forwarding a second file-open request to an already-running desktop instance needs a dedicated desktop single-instance/deep-link implementation.
 
