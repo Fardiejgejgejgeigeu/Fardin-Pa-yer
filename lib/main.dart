@@ -14,6 +14,7 @@ import 'intro.dart';
 import 'library.dart';
 import 'music_player.dart';
 import 'theme.dart';
+import 'tmdb.dart';
 import 'video_page.dart';
 
 Future<void> main(List<String> args) async {
@@ -397,6 +398,7 @@ class _HomePageState extends State<HomePage> {
               ],
             ),
             const Spacer(),
+            IconButton(tooltip: 'تنظیمات', onPressed: () => showTmdbSettings(context), icon: const Icon(Icons.settings_outlined, color: gold)),
             const CircleAvatar(backgroundColor: panel, child: Icon(Icons.person, color: gold)),
           ],
         ),
@@ -408,6 +410,23 @@ class _HomePageState extends State<HomePage> {
             hintText: 'جست‌وجوی فیلم، سریال و موسیقی',
             prefixIcon: const Icon(Icons.search, color: gold),
             suffixIcon: query.isEmpty ? null : IconButton(onPressed: () => setState(() { search.clear(); query = ''; }), icon: const Icon(Icons.close, color: Colors.white54)),
+          ),
+        ),
+        const SizedBox(height: 12),
+        InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TmdbSearchPage())),
+          child: GlassPanel(
+            radius: 18,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(
+              children: [
+                const Icon(Icons.travel_explore_rounded, color: gold),
+                const SizedBox(width: 10),
+                const Expanded(child: Text('جست‌وجوی جهانی فیلم و سریال (TMDB)', style: TextStyle(fontWeight: FontWeight.w600))),
+                Icon(Icons.arrow_forward_ios_rounded, size: 13, color: Colors.white.withValues(alpha: .35)),
+              ],
+            ),
           ),
         ),
         const SizedBox(height: 18),
@@ -425,6 +444,23 @@ class _HomePageState extends State<HomePage> {
       if ('${t.title} ${t.artist}'.toLowerCase().contains(q)) musicResults.add(i);
     }
     return [
+      InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => TmdbSearchPage(initialQuery: query.trim()))),
+        child: GlassPanel(
+          radius: 18,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            children: [
+              const Icon(Icons.travel_explore_rounded, color: gold),
+              const SizedBox(width: 10),
+              Expanded(child: Text('جست‌وجوی «${query.trim()}» در TMDB', style: const TextStyle(fontWeight: FontWeight.w600))),
+              const Icon(Icons.arrow_forward_ios_rounded, size: 13, color: Colors.white38),
+            ],
+          ),
+        ),
+      ),
+      const SizedBox(height: 12),
       if (libResults.isEmpty && musicResults.isEmpty)
         GlassPanel(
           padding: const EdgeInsets.all(20),
