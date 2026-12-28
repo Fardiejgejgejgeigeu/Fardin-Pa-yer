@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'admin_panel.dart';
 import 'glass.dart';
 import 'theme.dart';
 
@@ -290,6 +291,20 @@ class _TmdbSettingsSheetState extends State<TmdbSettingsSheet> {
             ),
             const SizedBox(height: 16),
             _SheetGoldButton(text: 'ذخیرهٔ کلید', busy: saving || !loaded, onTap: _save),
+            const SizedBox(height: 10),
+            SizedBox(
+              height: 48,
+              child: OutlinedButton.icon(
+                onPressed: () {
+                  final navigator = Navigator.of(context);
+                  Navigator.pop(context);
+                  navigator.push(MaterialPageRoute(builder: (_) => const AdminPanelPage()));
+                },
+                icon: const Icon(Icons.admin_panel_settings_outlined, color: gold, size: 20),
+                label: const Text('پنل مدیریت پرداخت‌ها و کاربران', style: TextStyle(color: gold, fontSize: 13)),
+                style: OutlinedButton.styleFrom(side: const BorderSide(color: gold), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
+              ),
+            ),
           ],
         ),
       ),
