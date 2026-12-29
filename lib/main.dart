@@ -10,6 +10,7 @@ import 'package:media_kit/media_kit.dart' show MediaKit;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'access_store.dart';
+import 'backend.dart';
 import 'download_section.dart';
 import 'glass.dart';
 import 'intro.dart';
@@ -119,7 +120,17 @@ class _AuthScreenState extends State<AuthScreen> {
   bool register = false;
   bool hide = true;
   bool busy = false;
+  bool backendOn = false;
   String? error;
+  String? info;
+
+  @override
+  void initState() {
+    super.initState();
+    Backend.isEnabled().then((v) {
+      if (mounted) setState(() => backendOn = v);
+    });
+  }
 
   @override
   void dispose() {
@@ -127,6 +138,48 @@ class _AuthScreenState extends State<AuthScreen> {
     email.dispose();
     pass.dispose();
     super.dispose();
+  }
+
+  Future<void> _submitBackend(String id, String password, SharedPreferences prefs) async {
+    if (!id.contains('@')) {
+      setState(() {
+        busy = false;
+        error = 'برای ورود امن آنلاین، ایمیل را کامل وارد کن.';
+      });
+      return;
+    }
+    final display = name.text.trim().isEmpty ? id.split('@').first : name.text.trim();
+    try {
+      if (register) {
+        final data = await Backend.signUp(email: id, password: password, name: display);
+        if (data['access_token'] == null) {
+          if (!mounted) return;
+          setState(() {
+            busy = false;
+            register = false;
+            error = null;
+            info = 'حساب ساخته شد؛ لینک تأیید ایمیل را باز کن و بعد وارد شو.';
+          });
+          return;
+        }
+      } else {
+        await Backend.signIn(email: id, password: password);
+      }
+    } on BackendException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        busy = false;
+        error = e.message;
+      });
+      return;
+    }
+    final uid = await Backend.userId();
+    var finalName = prefs.getString('display_name') ?? '';
+    if (register || finalName.isEmpty) finalName = register ? display : id.split('@').first;
+    await prefs.setString('display_name', finalName);
+    if (uid != null && uid.isNotEmpty) await prefs.setString('current_user', uid);
+    if (!mounted) return;
+    Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const MainShell()));
   }
 
   Future<void> _submit() async {
@@ -139,8 +192,13 @@ class _AuthScreenState extends State<AuthScreen> {
     setState(() {
       busy = true;
       error = null;
+      info = null;
     });
     final prefs = await SharedPreferences.getInstance();
+    if (await Backend.isEnabled()) {
+      await _submitBackend(id, password, prefs);
+      return;
+    }
     var users = <String, dynamic>{};
     try {
       final raw = prefs.getString('fardin_users_v1');
@@ -205,7 +263,7 @@ class _AuthScreenState extends State<AuthScreen> {
                     TextField(controller: name, decoration: const InputDecoration(labelText: 'نام نمایشی', prefixIcon: Icon(Icons.person_outline))),
                     const SizedBox(height: 12),
                   ],
-                  TextField(controller: email, decoration: const InputDecoration(labelText: 'ایمیل یا شماره تلفن', prefixIcon: Icon(Icons.alternate_email))),
+                  TextField(controller: email, decoration: InputDecoration(labelText: backendOn ? 'ایمیل' : 'ایمیل یا شماره تلفن', prefixIcon: const Icon(Icons.alternate_email))),
                   const SizedBox(height: 12),
                   TextField(
                     controller: pass,
@@ -221,6 +279,11 @@ class _AuthScreenState extends State<AuthScreen> {
                       padding: const EdgeInsets.only(top: 12),
                       child: Text(error!, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFFFF8A80), fontSize: 12)),
                     ),
+                  if (info != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: Text(info!, textAlign: TextAlign.center, style: const TextStyle(color: gold, fontSize: 12, height: 1.7)),
+                    ),
                   const SizedBox(height: 20),
                   GoldButton(text: register ? 'ثبت‌نام' : 'ورود', busy: busy, onTap: _submit),
                   TextButton(
@@ -230,12 +293,14 @@ class _AuthScreenState extends State<AuthScreen> {
                     }),
                     child: Text(register ? 'حساب داری؟ وارد شو' : 'حساب نداری؟ ثبت‌نام کن', style: const TextStyle(color: gold)),
                   ),
-                  const Padding(
-                    padding: EdgeInsets.only(top: 6),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
                     child: Text(
-                      'ورود در این نسخه به‌صورت محلی روی همین دستگاه ذخیره می‌شود؛ حساب امن آنلاین در مرحلهٔ اتصال سرور اضافه می‌شود.',
+                      backendOn
+                          ? 'ورود امن از طریق سرور انجام می‌شود و اطلاعات روی دستگاه هم به‌عنوان حافظهٔ آفلاین نگه داشته می‌شود.'
+                          : 'ورود در این نسخه به‌صورت محلی روی همین دستگاه ذخیره می‌شود؛ برای ورود امن آنلاین، بک‌اند را در تنظیمات وارد کن.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.white30, fontSize: 10, height: 1.7),
+                      style: const TextStyle(color: Colors.white30, fontSize: 10, height: 1.7),
                     ),
                   ),
                 ],
@@ -953,8 +1018,14 @@ class _AccessPageState extends State<AccessPage> {
   Future<void> _announce() async {
     if (!hasUser || submitting) return;
     setState(() => submitting = true);
-    await store.submitRequest(userId: userId!, userName: userName);
-    if (mounted) setState(() => submitting = false);
+    final ok = await store.submitRequest(userId: userId!, userName: userName);
+    if (!mounted) return;
+    setState(() => submitting = false);
+    if (!ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(store.syncError ?? 'ثبت درخواست انجام نشد.'), backgroundColor: panel),
+      );
+    }
   }
 
   @override

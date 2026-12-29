@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'admin_panel.dart';
+import 'backend.dart';
 import 'glass.dart';
 import 'theme.dart';
 import 'watchmode.dart';
@@ -236,6 +237,8 @@ class TmdbSettingsSheet extends StatefulWidget {
 class _TmdbSettingsSheetState extends State<TmdbSettingsSheet> {
   final controller = TextEditingController();
   final wmController = TextEditingController();
+  final bgUrlController = TextEditingController();
+  final bgKeyController = TextEditingController();
   bool loaded = false;
   bool saving = false;
 
@@ -253,12 +256,20 @@ class _TmdbSettingsSheetState extends State<TmdbSettingsSheet> {
     Watchmode.apiKey().then((k) {
       if (mounted) wmController.text = k;
     });
+    Backend.config().then((cfg) {
+      if (mounted) {
+        bgUrlController.text = cfg.url;
+        bgKeyController.text = cfg.anonKey;
+      }
+    });
   }
 
   @override
   void dispose() {
     controller.dispose();
     wmController.dispose();
+    bgUrlController.dispose();
+    bgKeyController.dispose();
     super.dispose();
   }
 
@@ -266,6 +277,7 @@ class _TmdbSettingsSheetState extends State<TmdbSettingsSheet> {
     setState(() => saving = true);
     await Tmdb.setApiKey(controller.text);
     await Watchmode.setApiKey(wmController.text);
+    await Backend.saveConfig(bgUrlController.text, bgKeyController.text);
     if (mounted) Navigator.pop(context, true);
   }
 
@@ -307,6 +319,24 @@ class _TmdbSettingsSheetState extends State<TmdbSettingsSheet> {
             const SizedBox(height: 10),
             const Text(
               'کلید رایگان از watchmode.com گرفته می‌شود؛ صفحهٔ جزئیات فیلم و سریال با همین کلید سرویس‌های پخش قانونی را نشان می‌دهد. Watchmode فقط محل تماشای قانونی را پیدا می‌کند.',
+              style: TextStyle(color: Colors.white54, fontSize: 11, height: 1.7),
+            ),
+            const SizedBox(height: 16),
+            const Text('همگام‌سازی با بک‌اند (Supabase)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+            const SizedBox(height: 8),
+            TextField(
+              controller: bgUrlController,
+              keyboardType: TextInputType.url,
+              decoration: const InputDecoration(hintText: 'https://your-project.supabase.co', prefixIcon: Icon(Icons.cloud_outlined)),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: bgKeyController,
+              decoration: const InputDecoration(hintText: 'کلید anon پروژه', prefixIcon: Icon(Icons.vpn_key_outlined)),
+            ),
+            const SizedBox(height: 10),
+            const Text(
+              'جدول‌های سرور با فایل supabase/schema.sql در مخزن ساخته می‌شوند. بعد از ذخیره، برنامه را ببند و باز کن و در صفحهٔ ورود با ایمیل و رمز وارد شو تا حساب و درخواست‌های پرداخت روی سرور همگام شوند.',
               style: TextStyle(color: Colors.white54, fontSize: 11, height: 1.7),
             ),
             const SizedBox(height: 16),

@@ -40,6 +40,15 @@ class _AdminPanelPageState extends State<AdminPanelPage> {
     super.dispose();
   }
 
+  Future<void> _run(Future<bool> Function() action) async {
+    final ok = await action();
+    if (!ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(store.syncError ?? 'انجام نشد؛ اتصال را بررسی کن.'), backgroundColor: panel),
+      );
+    }
+  }
+
   Future<void> _confirmDelete(AppUser user) async {
     final ok = await showDialog<bool>(
       context: context,
@@ -53,7 +62,7 @@ class _AdminPanelPageState extends State<AdminPanelPage> {
         ],
       ),
     );
-    if (ok == true) await store.deleteUser(user.id);
+    if (ok == true) await _run(() => store.deleteUser(user.id));
   }
 
   @override
@@ -165,7 +174,7 @@ class _AdminPanelPageState extends State<AdminPanelPage> {
                       child: SizedBox(
                         height: 44,
                         child: ElevatedButton(
-                          onPressed: () => store.approve(request.id),
+                          onPressed: () => _run(() => store.approve(request.id)),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: gold,
                             foregroundColor: const Color(0xFF17130B),
@@ -180,7 +189,7 @@ class _AdminPanelPageState extends State<AdminPanelPage> {
                     SizedBox(
                       height: 44,
                       child: OutlinedButton(
-                        onPressed: () => store.reject(request.id),
+                        onPressed: () => _run(() => store.reject(request.id)),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: const Color(0xFFFF8A80),
                           side: const BorderSide(color: Color(0xFFFF8A80)),
@@ -258,8 +267,8 @@ class _AdminPanelPageState extends State<AdminPanelPage> {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  _ActionChip(label: 'فعال‌سازی یک ماه', onTap: () => store.grantMonth(user.id)),
-                  if (store.expiryOf(user.id) != null) _ActionChip(label: 'لغو دسترسی', onTap: () => store.revokeAccess(user.id)),
+                  _ActionChip(label: 'فعال‌سازی یک ماه', onTap: () => _run(() => store.grantMonth(user.id))),
+                  if (store.expiryOf(user.id) != null) _ActionChip(label: 'لغو دسترسی', onTap: () => _run(() => store.revokeAccess(user.id))),
                   _ActionChip(label: 'حذف کاربر', danger: true, onTap: () => _confirmDelete(user)),
                 ],
               ),
