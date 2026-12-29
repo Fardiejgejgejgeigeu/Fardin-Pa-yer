@@ -101,27 +101,31 @@ class MediaLibrary extends ChangeNotifier {
 
   Future<void> init() => _initFuture ??= _load();
 
+  Future<void> reloadFromPrefs() async {
+    _initFuture = _load();
+    await _initFuture;
+  }
+
   String _dayKey(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
   Future<void> _load() async {
     try {
       final prefs = await SharedPreferences.getInstance();
+      dailyWatch.clear();
       final dailyRaw = prefs.getString(_kDaily);
       if (dailyRaw != null) {
         final decoded = jsonDecode(dailyRaw);
         if (decoded is Map) {
-          dailyWatch.clear();
           decoded.forEach((key, value) {
             if (value is num) dailyWatch[key.toString()] = value.toDouble();
           });
         }
       }
+      items.clear();
       final raw = prefs.getString(_kKey);
       if (raw != null) {
         final list = jsonDecode(raw) as List<dynamic>;
-        items
-          ..clear()
-          ..addAll(list.map((e) => VideoItem.fromJson(Map<String, dynamic>.from(e as Map))));
+        items.addAll(list.map((e) => VideoItem.fromJson(Map<String, dynamic>.from(e as Map))));
       }
       notifyListeners();
     } catch (_) {}

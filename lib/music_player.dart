@@ -159,6 +159,51 @@ class MusicController extends ChangeNotifier {
     }
   }
 
+  Future<void> reloadFromPrefs() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_kPlaylist);
+      tracks.clear();
+      if (raw != null) {
+        final list = jsonDecode(raw) as List<dynamic>;
+        tracks.addAll(list.map((e) => Track.fromJson(Map<String, dynamic>.from(e as Map))));
+      }
+      repeat = RepeatMode.values[(prefs.getInt(_kRepeat) ?? 0).clamp(0, RepeatMode.values.length - 1).toInt()];
+      shuffle = prefs.getBool(_kShuffle) ?? false;
+      eqEnabled = prefs.getBool(_kEqEnabled) ?? false;
+      final gainsRaw = prefs.getString(_kEqGains);
+      if (gainsRaw != null) {
+        try {
+          eqGains = (jsonDecode(gainsRaw) as List<dynamic>).map((e) => (e as num).toDouble()).toList();
+        } catch (_) {}
+      }
+      if (eqGains.length != eqBands.length) {
+        final resized = List<double>.filled(eqBands.length, 0);
+        for (var i = 0; i < eqBands.length && i < eqGains.length; i++) {
+          resized[i] = eqGains[i];
+        }
+        eqGains = resized;
+      }
+      if (_player != null) {
+        try {
+          await _player!.stop();
+        } catch (_) {}
+        await _reload(index: 0);
+        try {
+          await _player!.setLoopMode(_loopModeOf(repeat));
+        } catch (_) {}
+        if (shuffle && tracks.isNotEmpty) {
+          try {
+            await _player!.setShuffleModeEnabled(true);
+            await _player!.shuffle();
+          } catch (_) {}
+        }
+      }
+      await _applyEqualizer();
+      notifyListeners();
+    } catch (_) {}
+  }
+
   ConcatenatingAudioSource _buildSource() => ConcatenatingAudioSource(
         children: [
           for (final t in tracks)

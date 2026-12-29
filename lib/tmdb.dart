@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'admin_panel.dart';
 import 'backend.dart';
+import 'backup.dart';
 import 'glass.dart';
 import 'lock_screen.dart';
 import 'theme.dart';
@@ -248,6 +249,9 @@ class _TmdbSettingsSheetState extends State<TmdbSettingsSheet> {
   bool bioSupported = false;
   bool bioEnabled = false;
   String? pinError;
+  bool backupBusy = false;
+  bool backupOk = true;
+  String? backupMessage;
 
   @override
   void initState() {
@@ -329,10 +333,57 @@ class _TmdbSettingsSheetState extends State<TmdbSettingsSheet> {
     if (mounted) setState(() => bioEnabled = value);
   }
 
+  Future<void> _createBackup() async {
+    setState(() {
+      backupBusy = true;
+      backupMessage = null;
+    });
+    final result = await BackupService.createBackup();
+    if (!mounted) return;
+    setState(() {
+      backupBusy = false;
+      backupOk = result.success;
+      backupMessage = result.message;
+    });
+  }
+
+  Future<void> _restoreBackup() async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: panel,
+        title: const Text('بازیابی از پشتیبان'),
+        content: const Text('داده‌های فعلی کتابخانه، موسیقی و تنظیمات با محتوای فایل پشتیبان جایگزین می‌شوند. ادامه می‌دهی؟'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('لغو', style: TextStyle(color: Colors.white54))),
+          TextButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('بازیابی', style: TextStyle(color: gold))),
+        ],
+      ),
+    );
+    if (confirm != true || !mounted) return;
+    setState(() {
+      backupBusy = true;
+      backupMessage = null;
+    });
+    final result = await BackupService.restoreBackup();
+    if (!mounted) return;
+    setState(() {
+      backupBusy = false;
+      backupOk = result.success;
+      backupMessage = result.message;
+    });
+    AppLock.isEnabled().then((v) {
+      if (mounted) setState(() => hasPin = v);
+    });
+    AppLock.biometricEnabled().then((v) {
+      if (mounted) setState(() => bioEnabled = v);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(20, 16, 20, 22 + MediaQuery.of(context).viewInsets.bottom),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -430,6 +481,50 @@ class _TmdbSettingsSheetState extends State<TmdbSettingsSheet> {
                 child: TextButton(
                   onPressed: _removePin,
                   child: const Text('حذف رمز برنامه', style: TextStyle(color: Color(0xFFFF8A80), fontSize: 12)),
+                ),
+              ),
+            const SizedBox(height: 16),
+            const Text('پشتیبان‌گیری و بازیابی', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+            const SizedBox(height: 8),
+            const Text(
+              'کتابخانهٔ ویدیو، علاقه‌مندی‌ها، ادامهٔ تماشا، فهرست موسیقی، آمار تماشا و تنظیمات در یک فایل ذخیره می‌شود و در دستگاه دیگر قابل بازیابی است.',
+              style: TextStyle(color: Colors.white54, fontSize: 11, height: 1.7),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: SizedBox(
+                    height: 46,
+                    child: OutlinedButton.icon(
+                      onPressed: backupBusy ? null : _createBackup,
+                      icon: const Icon(Icons.backup_outlined, color: gold, size: 18),
+                      label: const Text('ساخت فایل پشتیبان', style: TextStyle(color: gold, fontSize: 12)),
+                      style: OutlinedButton.styleFrom(side: const BorderSide(color: gold), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: SizedBox(
+                    height: 46,
+                    child: OutlinedButton.icon(
+                      onPressed: backupBusy ? null : _restoreBackup,
+                      icon: const Icon(Icons.restore_rounded, color: Colors.white70, size: 18),
+                      label: const Text('بازیابی از فایل', style: TextStyle(color: Colors.white70, fontSize: 12)),
+                      style: OutlinedButton.styleFrom(side: const BorderSide(color: Colors.white24), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            if (backupMessage != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Text(
+                  backupMessage!,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: backupOk ? const Color(0xFF8BC8A0) : const Color(0xFFFF8A80), fontSize: 12, height: 1.7),
                 ),
               ),
             const SizedBox(height: 10),
