@@ -20,9 +20,20 @@ jobs:
         run: flutter config --enable-windows-desktop
       - name: Generate Windows platform files
         run: flutter create . --platforms=windows --org com.fardin.player
+      - name: Allow deprecated C++ coroutine headers for plugins
+        shell: pwsh
+        run: |
+          $path = "windows/CMakeLists.txt"
+          $content = Get-Content $path -Raw
+          if ($content -notmatch "_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS") {
+            $content = $content -replace '(project\([^\)]*\))', "`$1`nadd_compile_definitions(_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS)"
+            Set-Content -Path $path -Value $content
+          }
       - name: Resolve packages
         run: flutter pub get
       - name: Build Windows release
+        env:
+          CXXFLAGS: /D_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS
         run: flutter build windows --release
       - name: Install Inno Setup
         run: choco install innosetup --yes --no-progress
