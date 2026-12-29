@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -8,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'admin_panel.dart';
 import 'backend.dart';
 import 'glass.dart';
+import 'lock_screen.dart';
 import 'theme.dart';
 import 'watchmode.dart';
 
@@ -239,8 +241,13 @@ class _TmdbSettingsSheetState extends State<TmdbSettingsSheet> {
   final wmController = TextEditingController();
   final bgUrlController = TextEditingController();
   final bgKeyController = TextEditingController();
+  final pinController = TextEditingController();
   bool loaded = false;
   bool saving = false;
+  bool hasPin = false;
+  bool bioSupported = false;
+  bool bioEnabled = false;
+  String? pinError;
 
   @override
   void initState() {
@@ -262,6 +269,15 @@ class _TmdbSettingsSheetState extends State<TmdbSettingsSheet> {
         bgKeyController.text = cfg.anonKey;
       }
     });
+    AppLock.isEnabled().then((v) {
+      if (mounted) setState(() => hasPin = v);
+    });
+    AppLock.biometricEnabled().then((v) {
+      if (mounted) setState(() => bioEnabled = v);
+    });
+    AppLock.biometricSupported().then((v) {
+      if (mounted) setState(() => bioSupported = v);
+    });
   }
 
   @override
@@ -270,6 +286,7 @@ class _TmdbSettingsSheetState extends State<TmdbSettingsSheet> {
     wmController.dispose();
     bgUrlController.dispose();
     bgKeyController.dispose();
+    pinController.dispose();
     super.dispose();
   }
 
@@ -279,6 +296,37 @@ class _TmdbSettingsSheetState extends State<TmdbSettingsSheet> {
     await Watchmode.setApiKey(wmController.text);
     await Backend.saveConfig(bgUrlController.text, bgKeyController.text);
     if (mounted) Navigator.pop(context, true);
+  }
+
+  Future<void> _savePin() async {
+    final pin = pinController.text.trim();
+    if (!RegExp(r'^\d{4}$').hasMatch(pin)) {
+      setState(() => pinError = 'رمز باید دقیقاً چهار رقم باشد.');
+      return;
+    }
+    await AppLock.setPin(pin);
+    if (!mounted) return;
+    setState(() {
+      hasPin = true;
+      pinError = null;
+      pinController.clear();
+    });
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('رمز چهاررقمی ذخیره شد.'), backgroundColor: panel));
+  }
+
+  Future<void> _removePin() async {
+    await AppLock.clearPin();
+    if (!mounted) return;
+    setState(() {
+      hasPin = false;
+      bioEnabled = false;
+      pinError = null;
+    });
+  }
+
+  Future<void> _toggleBio(bool value) async {
+    await AppLock.setBiometric(value);
+    if (mounted) setState(() => bioEnabled = value);
   }
 
   @override
@@ -340,6 +388,51 @@ class _TmdbSettingsSheetState extends State<TmdbSettingsSheet> {
               style: TextStyle(color: Colors.white54, fontSize: 11, height: 1.7),
             ),
             const SizedBox(height: 16),
+            const Text('قفل برنامه', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+            const SizedBox(height: 8),
+            TextField(
+              controller: pinController,
+              keyboardType: TextInputType.number,
+              obscureText: true,
+              maxLength: 4,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(4)],
+              decoration: InputDecoration(
+                hintText: hasPin ? 'رمز جدید چهاررقمی' : 'رمز چهاررقمی',
+                counterText: '',
+                prefixIcon: const Icon(Icons.pin_outlined),
+                suffixIcon: IconButton(
+                  tooltip: 'ذخیرهٔ رمز',
+                  onPressed: _savePin,
+                  icon: const Icon(Icons.check_rounded, color: gold),
+                ),
+              ),
+              onSubmitted: (_) => _savePin(),
+            ),
+            if (pinError != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(pinError!, style: const TextStyle(color: Color(0xFFFF8A80), fontSize: 11)),
+              ),
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                const Expanded(child: Text('باز کردن با اثر انگشت', style: TextStyle(fontSize: 13))),
+                Switch(value: bioEnabled, activeThumbColor: gold, onChanged: (hasPin && bioSupported) ? _toggleBio : null),
+              ],
+            ),
+            const Text(
+              'این گزینه فقط در دستگاه‌هایی که اثر انگشت یا تشخیص چهره دارند فعال می‌شود. صفحهٔ قفل پس از افتتاحیه و هنگام ورود دوباره به برنامه نمایش داده می‌شود.',
+              style: TextStyle(color: Colors.white54, fontSize: 11, height: 1.7),
+            ),
+            if (hasPin)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton(
+                  onPressed: _removePin,
+                  child: const Text('حذف رمز برنامه', style: TextStyle(color: Color(0xFFFF8A80), fontSize: 12)),
+                ),
+              ),
+            const SizedBox(height: 10),
             _SheetGoldButton(text: 'ذخیرهٔ کلید', busy: saving || !loaded, onTap: _save),
             const SizedBox(height: 10),
             SizedBox(

@@ -15,6 +15,7 @@ import 'download_section.dart';
 import 'glass.dart';
 import 'intro.dart';
 import 'library.dart';
+import 'lock_screen.dart';
 import 'music_player.dart';
 import 'theme.dart';
 import 'tmdb.dart';
@@ -34,12 +35,56 @@ Future<void> main(List<String> args) async {
   runApp(FardinPlayerApp(initialFile: args.isNotEmpty ? args.first : null));
 }
 
-class FardinPlayerApp extends StatelessWidget {
+class FardinPlayerApp extends StatefulWidget {
   final String? initialFile;
   const FardinPlayerApp({super.key, this.initialFile});
   @override
+  State<FardinPlayerApp> createState() => _FardinPlayerAppState();
+}
+
+class _FardinPlayerAppState extends State<FardinPlayerApp> with WidgetsBindingObserver {
+  final GlobalKey<NavigatorState> _navKey = GlobalKey<NavigatorState>();
+  bool _wasPaused = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.inactive || state == AppLifecycleState.hidden) {
+      _wasPaused = true;
+    } else if (state == AppLifecycleState.resumed && _wasPaused) {
+      _wasPaused = false;
+      _lockOnResume();
+    }
+  }
+
+  Future<void> _lockOnResume() async {
+    if (AppLock.lockVisible) return;
+    if (widget.initialFile != null) return;
+    if (!await AppLock.isEnabled()) return;
+    if (!mounted || AppLock.lockVisible) return;
+    final nav = _navKey.currentState;
+    if (nav == null) return;
+    nav.push(MaterialPageRoute(
+      fullscreenDialog: true,
+      builder: (_) => AppLockScreen(onUnlocked: () => nav.pop()),
+    ));
+  }
+
+  @override
   Widget build(BuildContext context) => MaterialApp(
         debugShowCheckedModeBanner: false,
+        navigatorKey: _navKey,
         title: 'FARDIN PLAYER',
         theme: ThemeData.dark().copyWith(
           scaffoldBackgroundColor: bg,
@@ -53,7 +98,7 @@ class FardinPlayerApp extends StatelessWidget {
             focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: gold)),
           ),
         ),
-        home: initialFile == null ? const IntroScreen() : InitialMediaRoute(path: initialFile!),
+        home: widget.initialFile == null ? const IntroScreen() : InitialMediaRoute(path: widget.initialFile!),
       );
 }
 
@@ -72,11 +117,23 @@ class IntroScreen extends StatelessWidget {
   const IntroScreen({super.key});
   @override
   Widget build(BuildContext context) => FardinIntro(
-        onFinished: () {
-          if (!context.mounted) return;
-          Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const WelcomeScreen()));
-        },
+        onFinished: () => _afterIntro(context),
       );
+}
+
+Future<void> _afterIntro(BuildContext context) async {
+  if (!context.mounted) return;
+  final navigator = Navigator.of(context);
+  final locked = await AppLock.isEnabled();
+  navigator.pushReplacement(MaterialPageRoute(
+    builder: (_) => locked
+        ? AppLockScreen(
+            onUnlocked: () {
+              navigator.pushReplacement(MaterialPageRoute(builder: (_) => const WelcomeScreen()));
+            },
+          )
+        : const WelcomeScreen(),
+  ));
 }
 
 class WelcomeScreen extends StatelessWidget {
