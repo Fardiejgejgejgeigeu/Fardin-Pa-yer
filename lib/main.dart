@@ -21,6 +21,7 @@ import 'payment_history.dart';
 import 'theme.dart';
 import 'tmdb.dart';
 import 'video_page.dart';
+import 'watch_stats.dart';
 
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -523,6 +524,11 @@ class _HomePageState extends State<HomePage> {
               ],
             ),
             const Spacer(),
+            IconButton(
+              tooltip: 'تاریخچه و آمار تماشا',
+              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const WatchStatsPage())),
+              icon: const Icon(Icons.bar_chart_rounded, color: gold),
+            ),
             IconButton(tooltip: 'تنظیمات', onPressed: () => showTmdbSettings(context), icon: const Icon(Icons.settings_outlined, color: gold)),
             const CircleAvatar(backgroundColor: panel, child: Icon(Icons.person, color: gold)),
           ],

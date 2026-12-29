@@ -15,6 +15,8 @@ class VideoItem {
   final double? positionSeconds;
   final double? durationSeconds;
   final bool favourite;
+  final double watchedSeconds;
+  final int? lastWatchedAt;
 
   const VideoItem({
     required this.path,
@@ -25,6 +27,8 @@ class VideoItem {
     this.positionSeconds,
     this.durationSeconds,
     this.favourite = false,
+    this.watchedSeconds = 0,
+    this.lastWatchedAt,
   });
 
   double get progress {
@@ -45,7 +49,7 @@ class VideoItem {
     return (remaining / 60).ceil();
   }
 
-  VideoItem copyWith({double? positionSeconds, double? durationSeconds, bool? favourite}) => VideoItem(
+  VideoItem copyWith({double? positionSeconds, double? durationSeconds, bool? favourite, double? watchedSeconds, int? lastWatchedAt}) => VideoItem(
         path: path,
         title: title,
         kind: kind,
@@ -54,6 +58,8 @@ class VideoItem {
         positionSeconds: positionSeconds ?? this.positionSeconds,
         durationSeconds: durationSeconds ?? this.durationSeconds,
         favourite: favourite ?? this.favourite,
+        watchedSeconds: watchedSeconds ?? this.watchedSeconds,
+        lastWatchedAt: lastWatchedAt ?? this.lastWatchedAt,
       );
 
   Map<String, dynamic> toJson() => {
@@ -65,6 +71,8 @@ class VideoItem {
         'positionSeconds': positionSeconds,
         'durationSeconds': durationSeconds,
         'favourite': favourite,
+        'watchedSeconds': watchedSeconds,
+        'lastWatchedAt': lastWatchedAt,
       };
 
   static VideoItem fromJson(Map<String, dynamic> j) => VideoItem(
@@ -76,6 +84,8 @@ class VideoItem {
         positionSeconds: (j['positionSeconds'] as num?)?.toDouble(),
         durationSeconds: (j['durationSeconds'] as num?)?.toDouble(),
         favourite: j['favourite'] == true,
+        watchedSeconds: (j['watchedSeconds'] as num?)?.toDouble() ?? 0,
+        lastWatchedAt: (j['lastWatchedAt'] as num?)?.toInt(),
       );
 }
 
@@ -83,21 +93,36 @@ class MediaLibrary extends ChangeNotifier {
   MediaLibrary._();
   static final MediaLibrary instance = MediaLibrary._();
   static const _kKey = 'video_library_v1';
+  static const _kDaily = 'watch_daily_v1';
 
   final List<VideoItem> items = [];
+  final Map<String, double> dailyWatch = {};
   Future<void>? _initFuture;
 
   Future<void> init() => _initFuture ??= _load();
 
+  String _dayKey(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
   Future<void> _load() async {
     try {
       final prefs = await SharedPreferences.getInstance();
+      final dailyRaw = prefs.getString(_kDaily);
+      if (dailyRaw != null) {
+        final decoded = jsonDecode(dailyRaw);
+        if (decoded is Map) {
+          dailyWatch.clear();
+          decoded.forEach((key, value) {
+            if (value is num) dailyWatch[key.toString()] = value.toDouble();
+          });
+        }
+      }
       final raw = prefs.getString(_kKey);
-      if (raw == null) return;
-      final list = jsonDecode(raw) as List<dynamic>;
-      items
-        ..clear()
-        ..addAll(list.map((e) => VideoItem.fromJson(Map<String, dynamic>.from(e as Map))));
+      if (raw != null) {
+        final list = jsonDecode(raw) as List<dynamic>;
+        items
+          ..clear()
+          ..addAll(list.map((e) => VideoItem.fromJson(Map<String, dynamic>.from(e as Map))));
+      }
       notifyListeners();
     } catch (_) {}
   }
@@ -106,6 +131,13 @@ class MediaLibrary extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_kKey, jsonEncode(items.map((i) => i.toJson()).toList()));
+    } catch (_) {}
+  }
+
+  Future<void> _saveDaily() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_kDaily, jsonEncode(dailyWatch));
     } catch (_) {}
   }
 
@@ -141,14 +173,48 @@ class MediaLibrary extends ChangeNotifier {
   Future<void> updateProgress(String path, Duration position, Duration duration) async {
     final index = items.indexWhere((i) => i.path == path);
     if (index < 0 || duration <= Duration.zero) return;
+    final item = items[index];
+    final now = DateTime.now();
+    final posSec = position.inMilliseconds / 1000;
+    var delta = posSec - (item.positionSeconds ?? 0);
+    if (delta < 0 || delta > 15) delta = 0;
     final nearEnd = position >= duration - const Duration(seconds: 5);
-    items[index] = items[index].copyWith(
-      positionSeconds: nearEnd ? 0 : position.inMilliseconds / 1000,
+    items[index] = item.copyWith(
+      positionSeconds: nearEnd ? 0 : posSec,
       durationSeconds: duration.inMilliseconds / 1000,
+      watchedSeconds: item.watchedSeconds + delta,
+      lastWatchedAt: now.millisecondsSinceEpoch,
     );
+    if (delta > 0) {
+      final key = _dayKey(now);
+      dailyWatch[key] = (dailyWatch[key] ?? 0) + delta;
+      final cutoff = _dayKey(now.subtract(const Duration(days: 30)));
+      dailyWatch.removeWhere((k, _) => k.compareTo(cutoff) < 0);
+      await _saveDaily();
+    }
     await _save();
     notifyListeners();
   }
+
+  int get watchedMoviesCount => items.where((i) => i.kind == MediaKind.movie && i.watchedSeconds > 0).length;
+
+  int get watchedSeriesCount => items.where((i) => i.kind == MediaKind.series && i.watchedSeconds > 0).length;
+
+  double get totalWatchedSeconds {
+    var total = 0.0;
+    for (final item in items) {
+      total += item.watchedSeconds;
+    }
+    return total;
+  }
+
+  List<VideoItem> get recentlyWatched {
+    final list = items.where((i) => i.lastWatchedAt != null).toList();
+    list.sort((a, b) => (b.lastWatchedAt ?? 0).compareTo(a.lastWatchedAt ?? 0));
+    return list;
+  }
+
+  double watchedSecondsOn(DateTime day) => dailyWatch[_dayKey(day)] ?? 0;
 
   Future<void> toggleFavourite(String path) async {
     final index = items.indexWhere((i) => i.path == path);
