@@ -17,6 +17,7 @@ import 'intro.dart';
 import 'library.dart';
 import 'lock_screen.dart';
 import 'music_player.dart';
+import 'payment_history.dart';
 import 'theme.dart';
 import 'tmdb.dart';
 import 'video_page.dart';
@@ -1119,6 +1120,23 @@ class _AccessPageState extends State<AccessPage> {
           _pendingCard(pending)
         else
           _paymentCard(),
+        const SizedBox(height: 16),
+        InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PaymentHistoryPage())),
+          child: GlassPanel(
+            radius: 16,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            child: const Row(
+              children: [
+                Icon(Icons.receipt_long_rounded, color: gold),
+                SizedBox(width: 12),
+                Expanded(child: Text('تاریخچهٔ پرداخت و رسیدها', style: TextStyle(fontWeight: FontWeight.w600))),
+                Icon(Icons.arrow_forward_ios_rounded, size: 13, color: Colors.white38),
+              ],
+            ),
+          ),
+        ),
       ],
     );
   }
