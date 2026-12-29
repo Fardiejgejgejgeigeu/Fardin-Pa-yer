@@ -3,10 +3,12 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'admin_panel.dart';
 import 'glass.dart';
 import 'theme.dart';
+import 'watchmode.dart';
 
 class TmdbException implements Exception {
   final String message;
@@ -233,6 +235,7 @@ class TmdbSettingsSheet extends StatefulWidget {
 
 class _TmdbSettingsSheetState extends State<TmdbSettingsSheet> {
   final controller = TextEditingController();
+  final wmController = TextEditingController();
   bool loaded = false;
   bool saving = false;
 
@@ -247,17 +250,22 @@ class _TmdbSettingsSheetState extends State<TmdbSettingsSheet> {
         });
       }
     });
+    Watchmode.apiKey().then((k) {
+      if (mounted) wmController.text = k;
+    });
   }
 
   @override
   void dispose() {
     controller.dispose();
+    wmController.dispose();
     super.dispose();
   }
 
   Future<void> _save() async {
     setState(() => saving = true);
     await Tmdb.setApiKey(controller.text);
+    await Watchmode.setApiKey(wmController.text);
     if (mounted) Navigator.pop(context, true);
   }
 
@@ -287,6 +295,18 @@ class _TmdbSettingsSheetState extends State<TmdbSettingsSheet> {
             const SizedBox(height: 10),
             const Text(
               'کلید رایگان را از themoviedb.org در بخش Settings ← API می‌گیری. جست‌وجوی جهانی فیلم و سریال با همین کلید کار می‌کند.',
+              style: TextStyle(color: Colors.white54, fontSize: 11, height: 1.7),
+            ),
+            const SizedBox(height: 16),
+            const Text('کلید API والچ‌مود (Watchmode)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+            const SizedBox(height: 8),
+            TextField(
+              controller: wmController,
+              decoration: const InputDecoration(hintText: 'کلید Watchmode را اینجا بچسبان', prefixIcon: Icon(Icons.key_rounded)),
+            ),
+            const SizedBox(height: 10),
+            const Text(
+              'کلید رایگان از watchmode.com گرفته می‌شود؛ صفحهٔ جزئیات فیلم و سریال با همین کلید سرویس‌های پخش قانونی را نشان می‌دهد. Watchmode فقط محل تماشای قانونی را پیدا می‌کند.',
               style: TextStyle(color: Colors.white54, fontSize: 11, height: 1.7),
             ),
             const SizedBox(height: 16),
@@ -586,6 +606,11 @@ class TmdbDetailPage extends StatefulWidget {
 class _TmdbDetailPageState extends State<TmdbDetailPage> {
   TmdbDetails? details;
   String? error;
+  bool wmLoading = false;
+  bool wmLoaded = false;
+  bool wmNoKey = false;
+  String? wmError;
+  List<WatchSource> wmSources = [];
 
   @override
   void initState() {
@@ -602,11 +627,138 @@ class _TmdbDetailPageState extends State<TmdbDetailPage> {
     try {
       final d = await Tmdb.details(key, widget.result.mediaType, widget.result.id);
       if (mounted) setState(() => details = d);
+      await _loadWatchmode();
     } on TmdbException catch (e) {
       if (mounted) setState(() => error = e.message);
     } catch (_) {
       if (mounted) setState(() => error = 'اطلاعات این عنوان از TMDB گرفته نشد.');
     }
+  }
+
+  Future<void> _loadWatchmode() async {
+    final key = await Watchmode.apiKey();
+    if (!mounted) return;
+    setState(() {
+      wmError = null;
+      wmSources = [];
+      wmLoaded = false;
+      wmLoading = false;
+      wmNoKey = key.isEmpty;
+    });
+    if (key.isEmpty) return;
+    setState(() => wmLoading = true);
+    try {
+      final list = await Watchmode.sources(key, tmdbId: widget.result.id, mediaType: widget.result.mediaType);
+      if (mounted) {
+        setState(() {
+          wmSources = list;
+          wmLoaded = true;
+          wmLoading = false;
+        });
+      }
+    } on WatchmodeException catch (e) {
+      if (mounted) {
+        setState(() {
+          wmError = e.message;
+          wmLoaded = true;
+          wmLoading = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          wmError = 'فهرست سرویس‌های پخش گرفته نشد.';
+          wmLoaded = true;
+          wmLoading = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _openSource(String url) async {
+    try {
+      final ok = await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+      if (!ok && mounted) _snack('پیوند باز نشد.');
+    } catch (_) {
+      if (mounted) _snack('پیوند باز نشد.');
+    }
+  }
+
+  void _snack(String msg) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg), backgroundColor: panel));
+  }
+
+  List<Widget> _watchmodeSection() {
+    if (wmLoading) {
+      return const [
+        Padding(
+          padding: EdgeInsets.symmetric(vertical: 8),
+          child: Row(
+            children: [
+              SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: gold)),
+              SizedBox(width: 10),
+              Text('در حال گرفتن سرویس‌های پخش…', style: TextStyle(color: Colors.white54, fontSize: 12)),
+            ],
+          ),
+        ),
+      ];
+    }
+    if (wmNoKey) {
+      return [
+        const Text('برای دیدن سرویس‌های پخش قانونی این عنوان، کلید API والچ‌مود (Watchmode) را در تنظیمات وارد کن.', style: TextStyle(color: Colors.white54, fontSize: 12, height: 1.8)),
+        const SizedBox(height: 4),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton.icon(
+            onPressed: () async {
+              final saved = await showTmdbSettings(context);
+              if (saved == true) await _loadWatchmode();
+            },
+            icon: const Icon(Icons.settings_outlined, color: gold, size: 16),
+            label: const Text('افزودن کلید در تنظیمات', style: TextStyle(color: gold, fontSize: 12)),
+          ),
+        ),
+      ];
+    }
+    if (wmError != null) {
+      return [Text(wmError!, style: const TextStyle(color: Color(0xFFFF8A80), fontSize: 12, height: 1.8))];
+    }
+    if (wmLoaded && wmSources.isEmpty) {
+      return const [Text('سرویس پخش قانونی برای این عنوان در منطقهٔ US پیدا نشد.', style: TextStyle(color: Colors.white54, fontSize: 12, height: 1.8))];
+    }
+    return [
+      for (final s in wmSources)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(14), border: Border.all(color: gold.withValues(alpha: .25))),
+            child: Row(
+              children: [
+                const Icon(Icons.play_circle_outline_rounded, color: gold, size: 22),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(s.name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                      Text(s.typeLabel, style: const TextStyle(color: Colors.white54, fontSize: 11)),
+                    ],
+                  ),
+                ),
+                TextButton(
+                  onPressed: () => _openSource(s.url),
+                  child: const Text('باز کردن', style: TextStyle(color: gold)),
+                ),
+              ],
+            ),
+          ),
+        ),
+      if (wmSources.isNotEmpty) ...[
+        const SizedBox(height: 2),
+        const Text('Watchmode فقط محل تماشای قانونی را نشان می‌دهد و خودش فایل فیلم را تأمین نمی‌کند. سرویس‌ها برای منطقهٔ US نمایش داده می‌شوند.', style: TextStyle(color: Colors.white38, fontSize: 10, height: 1.7)),
+      ],
+    ];
   }
 
   @override
@@ -676,6 +828,10 @@ class _TmdbDetailPageState extends State<TmdbDetailPage> {
                   const Text('بازیگران', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 8),
                   Text(d.cast.isEmpty ? 'ثبت نشده' : d.cast.join('، '), style: const TextStyle(color: Colors.white70, height: 1.9, fontSize: 13)),
+                  const SizedBox(height: 20),
+                  const Text('کجا تماشا کنم؟', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 8),
+                  ..._watchmodeSection(),
                   const SizedBox(height: 18),
                   const Text('اطلاعات از TMDB؛ TMDB منبع اطلاعات است، نه فایل فیلم.', style: TextStyle(color: Colors.white30, fontSize: 10, height: 1.7)),
                 ],
