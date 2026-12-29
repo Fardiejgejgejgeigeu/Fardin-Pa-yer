@@ -9,6 +9,7 @@ import 'package:just_audio_background/just_audio_background.dart';
 import 'package:media_kit/media_kit.dart' show MediaKit;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'access_store.dart';
 import 'download_section.dart';
 import 'glass.dart';
 import 'intro.dart';
@@ -885,41 +886,201 @@ class _LibraryPageState extends State<LibraryPage> {
   }
 }
 
-class AccessPage extends StatelessWidget {
+String _accessDate(DateTime d) {
+  final m = d.month.toString().padLeft(2, '0');
+  final day = d.day.toString().padLeft(2, '0');
+  return '${d.year}/$m/$day';
+}
+
+class AccessPage extends StatefulWidget {
   const AccessPage({super.key});
   @override
-  Widget build(BuildContext context) => ListView(
-        padding: const EdgeInsets.fromLTRB(20, 18, 20, 120),
+  State<AccessPage> createState() => _AccessPageState();
+}
+
+class _AccessPageState extends State<AccessPage> {
+  final AccessStore store = AccessStore.instance;
+  String? userId;
+  String userName = '';
+  bool loading = true;
+  bool submitting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    store.addListener(_changed);
+    _init();
+  }
+
+  Future<void> _init() async {
+    final prefs = await SharedPreferences.getInstance();
+    userId = prefs.getString('current_user');
+    userName = prefs.getString('display_name') ?? '';
+    await store.refresh();
+    if (mounted) setState(() => loading = false);
+  }
+
+  void _changed() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    store.removeListener(_changed);
+    super.dispose();
+  }
+
+  bool get hasUser => userId != null && userId!.isNotEmpty;
+  bool get active => hasUser && store.isActive(userId!);
+  DateTime? get expiry => hasUser ? store.expiryOf(userId!) : null;
+
+  AccessRequest? get pendingRequest {
+    if (!hasUser) return null;
+    for (final r in store.requests) {
+      if (r.userId == userId && r.status == RequestStatus.pending) return r;
+    }
+    return null;
+  }
+
+  AccessRequest? get lastRejected {
+    if (!hasUser) return null;
+    for (final r in store.requests) {
+      if (r.userId == userId) return r.status == RequestStatus.rejected ? r : null;
+    }
+    return null;
+  }
+
+  Future<void> _announce() async {
+    if (!hasUser || submitting) return;
+    setState(() => submitting = true);
+    await store.submitRequest(userId: userId!, userName: userName);
+    if (mounted) setState(() => submitting = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final expiryDate = expiry;
+    final pending = pendingRequest;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 120),
+      children: [
+        const Text('دسترسی آنلاین', style: TextStyle(fontSize: 27, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 16),
+        AccessCard(
+          title: 'پخش آنلاین',
+          icon: Icons.play_circle_outline,
+          subtitle: active && expiryDate != null ? 'فعال تا ${_accessDate(expiryDate)}' : 'برای استفاده، دسترسی فعال لازم است',
+          locked: !active,
+        ),
+        const SizedBox(height: 12),
+        AccessCard(
+          title: 'دانلود',
+          icon: Icons.download_rounded,
+          subtitle: active ? 'بخش جداگانهٔ دانلود فایل' : 'برای استفاده، دسترسی فعال لازم است',
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DownloadsPage())),
+        ),
+        const SizedBox(height: 18),
+        if (loading)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 30),
+            child: Center(child: CircularProgressIndicator(color: gold)),
+          )
+        else if (active && expiryDate != null)
+          _activeCard(expiryDate)
+        else if (pending != null)
+          _pendingCard(pending)
+        else
+          _paymentCard(),
+      ],
+    );
+  }
+
+  Widget _activeCard(DateTime expiry) {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(18), border: Border.all(color: gold.withValues(alpha: .5))),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text('دسترسی آنلاین', style: TextStyle(fontSize: 27, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 16),
-          const AccessCard(title: 'پخش آنلاین', icon: Icons.play_circle_outline),
-          const SizedBox(height: 12),
-          AccessCard(
-            title: 'دانلود',
-            icon: Icons.download_rounded,
-            subtitle: 'بخش جداگانهٔ دانلود فایل',
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DownloadsPage())),
+          const Row(
+            children: [
+              Icon(Icons.verified_rounded, color: gold),
+              SizedBox(width: 10),
+              Text('دسترسی فعال است', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+            ],
           ),
-          const SizedBox(height: 18),
-          Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(18), border: Border.all(color: gold.withValues(alpha: .3))),
-            child: const Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text('درخواست فعال سازی دسترسی', style: TextStyle(color: gold, fontSize: 18, fontWeight: FontWeight.bold)),
-                SizedBox(height: 12),
-                Text('برای فعال سازی این بخش با شماره رسمی برنامه ۲۰۰ افغانی پرداخت را انجام دهید\n\nسپس شما میتواند به مدت یک ماه از پخش انلاین و دانلود لذت ببرید\n\nپس از تایید پرداخت دسترسی در مدت سه ساعت فعال می شود.', style: TextStyle(height: 1.8)),
-                SizedBox(height: 14),
-                Text('شماره رسمی پرداخت: +93798387418', style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
-                SizedBox(height: 10),
-                Text('در این نسخه، درخواست و تأیید پرداخت آنلاین هنوز به سرور وصل نیست؛ این صفحه فقط راهنمای پرداخت را نمایش می‌دهد.', style: TextStyle(color: Colors.white38, fontSize: 11)),
-              ],
-            ),
+          const SizedBox(height: 10),
+          Text(
+            'هر دو بخش پخش آنلاین و دانلود تا ${_accessDate(expiry)} فعال هستند و بعد از آن منقضی می‌شوند.',
+            style: const TextStyle(color: Colors.white70, height: 1.8),
           ),
         ],
-      );
+      ),
+    );
+  }
+
+  Widget _pendingCard(AccessRequest request) {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(18), border: Border.all(color: gold.withValues(alpha: .4))),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Row(
+            children: [
+              SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: gold)),
+              SizedBox(width: 12),
+              Expanded(child: Text('در حال تایید پرداخت دسترسی', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold))),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'اعلام پرداخت شما در ${_accessDate(request.createdAt)} ثبت شد. مدیر پرداخت را بررسی می‌کند؛ فقط پس از تأیید، هر دو بخش پخش آنلاین و دانلود برای یک ماه فعال می‌شوند.',
+            style: const TextStyle(color: Colors.white70, height: 1.8, fontSize: 13),
+          ),
+          const SizedBox(height: 10),
+          const Text('اعلام پرداخت به‌تنهایی دسترسی نمی‌دهد.', style: TextStyle(color: gold, fontSize: 12)),
+        ],
+      ),
+    );
+  }
+
+  Widget _paymentCard() {
+    final rejected = lastRejected != null;
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(18), border: Border.all(color: gold.withValues(alpha: .3))),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text('درخواست فعال سازی دسترسی', style: TextStyle(color: gold, fontSize: 18, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 12),
+          const Text(
+            'برای فعال سازی این بخش با شماره رسمی برنامه ۲۰۰ افغانی پرداخت را انجام دهید\n\nسپس شما میتواند به مدت یک ماه از پخش انلاین و دانلود لذت ببرید\n\nپس از تایید پرداخت دسترسی در مدت سه ساعت فعال می شود.',
+            style: TextStyle(height: 1.8),
+          ),
+          const SizedBox(height: 14),
+          const Text('شماره رسمی پرداخت: +93798387418', style: TextStyle(color: gold, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 6),
+          const Text('مبلغ ۲۰۰ افغانی برای هر دو بخش (پخش آنلاین و دانلود) به مدت یک ماه.', style: TextStyle(color: Colors.white54, fontSize: 12)),
+          if (rejected) ...[
+            const SizedBox(height: 10),
+            const Text('درخواست قبلی شما رد شد؛ اگر پرداخت را انجام داده‌اید دوباره اعلام کنید.', style: TextStyle(color: Color(0xFFFF8A80), fontSize: 12)),
+          ],
+          const SizedBox(height: 14),
+          if (hasUser)
+            GoldButton(text: 'اعلام پرداخت', busy: submitting, onTap: _announce)
+          else
+            const Text('برای ثبت درخواست، اول وارد حساب کاربری شوید.', style: TextStyle(color: Colors.white54, fontSize: 12)),
+          const SizedBox(height: 10),
+          const Text(
+            'اعلام پرداخت به‌تنهایی دسترسی نمی‌دهد؛ مدیر پرداخت را بررسی می‌کند و فقط پس از تأیید، هر دو بخش برای یک ماه فعال می‌شوند.',
+            style: TextStyle(color: Colors.white38, fontSize: 11, height: 1.7),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class AccessCard extends StatelessWidget {
@@ -927,7 +1088,8 @@ class AccessCard extends StatelessWidget {
   final IconData icon;
   final String? subtitle;
   final VoidCallback? onTap;
-  const AccessCard({super.key, required this.title, required this.icon, this.subtitle, this.onTap});
+  final bool locked;
+  const AccessCard({super.key, required this.title, required this.icon, this.subtitle, this.onTap, this.locked = true});
   @override
   Widget build(BuildContext context) => Container(
         decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(16)),
@@ -953,7 +1115,11 @@ class AccessCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                Icon(onTap != null ? Icons.arrow_forward_ios_rounded : Icons.lock_outline, color: onTap != null ? gold : Colors.white38, size: onTap != null ? 14 : 18),
+                Icon(
+                  onTap != null ? Icons.arrow_forward_ios_rounded : (locked ? Icons.lock_outline : Icons.check_circle_outline_rounded),
+                  color: onTap != null ? gold : (locked ? Colors.white38 : gold),
+                  size: onTap != null ? 14 : 20,
+                ),
               ],
             ),
           ),

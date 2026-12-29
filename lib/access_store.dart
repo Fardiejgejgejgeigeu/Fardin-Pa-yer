@@ -129,6 +129,31 @@ class AccessStore extends ChangeNotifier {
 
   int get pendingCount => requests.where((r) => r.status == RequestStatus.pending).length;
 
+  bool hasPendingRequest(String userId) => requests.any((r) => r.userId == userId && r.status == RequestStatus.pending);
+
+  AccessRequest? latestRequestFor(String userId) {
+    for (final r in requests) {
+      if (r.userId == userId) return r;
+    }
+    return null;
+  }
+
+  Future<AccessRequest?> submitRequest({required String userId, required String userName}) async {
+    if (userId.isEmpty) return null;
+    if (hasPendingRequest(userId)) return null;
+    final request = AccessRequest(
+      id: DateTime.now().microsecondsSinceEpoch.toString(),
+      userId: userId,
+      userName: userName,
+      amount: requestAmount,
+      createdAt: DateTime.now(),
+    );
+    requests.insert(0, request);
+    await _saveRequests();
+    notifyListeners();
+    return request;
+  }
+
   DateTime? expiryOf(String userId) => _expiry[userId];
 
   bool isActive(String userId) {
